@@ -10,7 +10,7 @@ function fit() {
   free(...Object.values(Gallery.pics)); Gallery.pics = {}; for (const k in thingCache) delete thingCache[k]; if (scr && scr.resize) scr.resize(); if (scr === Chooser) Chooser.pic = null;
 }
 function frame(ms) {
-  const t = ms / 1000, dt = Math.min(.05, Math.max(0, t - prevT)); prevT = t; T += dt; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; scr.draw(ctx, dt);
+  const t = ms / 1000, dt = Math.min(.05, Math.max(0, t - prevT)); prevT = t; T += dt; const t0 = Tempo.on ? performance.now() : 0; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; scr.draw(ctx, dt); if (Tempo.on) Tempo.cost = performance.now() - t0;
   if (still) { const a = 1 - (T - stillT) / .26; if (a <= 0) { free(still); still = null; } else { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(still, 0, 0, W, H); ctx.restore(); } }
 }
 let bad = 0, seen = 0;
@@ -43,7 +43,7 @@ function redraw() { Gallery.pics = {}; Chooser.pic = null; for (const o of [thin
 function start(keep) {
   main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); Box.load(); Box.changed = id => Gallery.forget(id);
   if (keep && keep.sect >= 0) Gallery.sect = keep.sect % SECT.length; go(Gallery); if (keep && keep.draw && PICS[keep.draw]) { Draw.id = keep.draw; go(Draw); }
-  try { const h = decodeURIComponent((self.location && self.location.hash || '').slice(1)); if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); } } catch (e) { /* a strange address opens the gallery */ }      // address#m_zay opens the bunny
+  try { const [h, more] = decodeURIComponent((self.location && self.location.hash || '').slice(1)).split(','); if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (more === 'tempo') Tempo.start(); } } catch (e) { /* a strange address opens the gallery */ }      // address#m_zay opens the bunny
   main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);
   main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY); }, { passive: false });
   for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); if (n === 'touchend') Snd.on(); if (n === 'touchstart' || n === 'touchmove') prune(e); }, { passive: false });
