@@ -6,9 +6,11 @@
 
 <p align="center">
 <img src="docs/galereya.webp" alt="Галерея малюнків: частину вже намальовано" width="400">
-<img src="docs/malyuyemo-po-konturu.webp" alt="Вухастика обводять за контуром фіолетовим і рожевим" width="400">
-<img src="docs/malyunok-ozhyv.webp" alt="Намальований вухастик бігає галявиною" width="400">
-<img src="docs/horyzont.webp" alt="Намальований горизонт із морем і заходом сонця" width="400">
+<img src="docs/malyuyemo-po-konturu.webp" alt="Зайчика обводять за контуром рожевим і жовтим" width="400">
+<img src="docs/malyunok-ozhyv.webp" alt="Намальований зайчик ловить морквинки" width="400">
+<img src="docs/horyzont.webp" alt="Горизонт із полем: соняшники, тюльпани, млин і захід сонця" width="400">
+<img src="docs/temnyi-ekran.webp" alt="Хвостик, намальований зірочками та сніжинками на темному екрані" width="400">
+<img src="docs/monstryky.webp" alt="Вісім монстриків, двох уже намальовано" width="400">
 </p>
 
 ## Що тут є
@@ -27,6 +29,10 @@
 ## Як запустити
 
 Це одна сторінка без сторонніх запитів. Відкрийте `index.html` у браузері на комп'ютері або викладіть теку на будь-який вебхостинг. На iPad гру зручно додати на початковий екран.
+
+## Вихідний код
+
+Гра зібрана з теки [src](src): чистий JavaScript і один canvas, без бібліотек. Усі малюнки векторні, як їх робити, описано в [src/ART.md](src/ART.md).
 
 ## Подяки
 

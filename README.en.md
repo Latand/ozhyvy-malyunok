@@ -6,7 +6,9 @@
 
 <p align="center">
 <img src="docs/galereya.webp" alt="The gallery with some finished drawings" width="400">
-<img src="docs/temnyi-ekran.webp" alt="A monster drawn with stars and snowflakes on a dark sheet" width="400">
+<img src="docs/temnyi-ekran.webp" alt="A furry creature drawn with stars and snowflakes on a dark sheet" width="400">
+<img src="docs/malyuyemo-po-konturu.webp" alt="Tracing the bunny along its outline" width="400">
+<img src="docs/horyzont.webp" alt="The horizon with a field, a windmill and a setting sun" width="400">
 </p>
 
 ## What is inside
@@ -25,6 +27,10 @@ Drawings stay in this browser on this device and are not sent anywhere. There ar
 ## Running it
 
 One page with no outside requests. Open `index.html` in a browser on a computer, or put the folder on any web host.
+
+## Source
+
+The page is built from [src](src): plain JavaScript on one canvas, no libraries. All pictures are vectors; [src/ART.md](src/ART.md) explains how to draw a new one.
 
 ## Credits
 

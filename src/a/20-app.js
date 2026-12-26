@@ -1,0 +1,51 @@
+/* One canvas, one finger at a time, one screen at a time. */
+let W = 1, H = 1, DPR = 1, T = 0, scr = null, pressed = '', main, ctx, still = null, stillT = -9, soft = false, prevT = 0;
+const ptrs = new Map();
+function go(s, keep) {
+  free(still); still = null; if (!keep && scr) try { const s0 = newCanvas(main.width, main.height); s0.getContext('2d').drawImage(main, 0, 0); still = s0; stillT = T; } catch (e) { /* no fade */ }
+  try { if (scr && scr.leave) scr.leave(); } catch (e) { console.error(e); } scr = s; Fx.a = []; pressed = ''; for (const p of ptrs.values()) p.dead = 1; s.btns = []; s.enter();
+}
+function fit() {
+  const w = Math.max(280, self.innerWidth), h = Math.max(240, self.innerHeight), d = Math.min(2, self.devicePixelRatio || 1); if (w === W && h === H && d === DPR) return; W = w; H = h; DPR = d; main.width = Math.round(W * DPR); main.height = Math.round(H * DPR); main.style.width = W + 'px'; main.style.height = H + 'px';
+  free(...Object.values(Gallery.pics)); Gallery.pics = {}; for (const k in thingCache) delete thingCache[k]; if (scr && scr.resize) scr.resize(); if (scr === Chooser) Chooser.pic = null;
+}
+function frame(ms) {
+  const t = ms / 1000, dt = Math.min(.05, Math.max(0, t - prevT)); prevT = t; T += dt; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; scr.draw(ctx, dt);
+  if (still) { const a = 1 - (T - stillT) / .26; if (a <= 0) { free(still); still = null; } else { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(still, 0, 0, W, H); ctx.restore(); } }
+}
+let bad = 0, seen = 0;
+function loop(ms) {
+  if (ms - seen > 400) { seen = ms; if (self.innerWidth !== W || self.innerHeight !== H) { if (loop.w === self.innerWidth && loop.h === self.innerHeight) fit(); loop.w = self.innerWidth; loop.h = self.innerHeight; } }   // a frame that changes size without saying so
+  try { frame(ms); bad = 0; if (!self.ozOn) { self.ozOn = 1; const m = document.getElementById('msg'); if (m && m.remove) m.remove(); } } catch (e) { if (++bad === 6 && self.ozFail) { self.ozOn = 0; const m = document.createElement('div'); m.id = 'msg'; if (document.body && !document.getElementById('msg')) document.body.appendChild(m); self.ozFail(e); } console.error(e); main.width = main.width; if (scr !== Gallery) { try { go(Gallery); } catch (q) { scr = Gallery; Gallery.enter(); } } } self.requestAnimationFrame(loop); }
+
+/* --- fingers --- */
+const pos = e => { const r = main.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+function down(e) {
+  if (e.button) return; e.preventDefault(); Snd.on(); const q = pos(e), p = { id: e.pointerId, x: q.x, y: q.y, x0: q.x, y0: q.y, t: T, type: e.pointerType, alone: ptrs.size === 0 };
+  try { main.setPointerCapture(e.pointerId); } catch (z) { /* fine without */ } if (!p.alone) for (const o of ptrs.values()) o.alone = false; ptrs.set(e.pointerId, p);
+  if (scr === Draw && Draw.act) { scr.down(p); return; }
+  const b = (scr.btns || []).find(b => Math.hypot(b.x - q.x, b.y - q.y) < b.r); if (b && !b.off && !(scr === Draw && T - Draw.lastLift < .4)) { p.btn = b; pressed = b.x + ',' + b.y; return; }
+  if (b && !b.off) { p.dead = 1; return; } scr.down(p);
+}
+function move(e) {
+  const p = ptrs.get(e.pointerId); if (!p) return; e.preventDefault(); const q = pos(e); p.x = q.x; p.y = q.y; if (Math.hypot(q.x - p.x0, q.y - p.y0) > 10) p.far = 1; if (p.dead) return; if (p.btn) { if (Math.hypot(p.btn.x - q.x, p.btn.y - q.y) > p.btn.r * 1.5) { p.btn = null; p.dead = 1; pressed = ''; } return; }
+  const more = e.getCoalescedEvents ? e.getCoalescedEvents() : []; scr.move(p, more.length > 1 ? more.map(pos) : null);
+}
+function up(e) { const p = ptrs.get(e.pointerId); if (!p) return; e.preventDefault(); Snd.on(); ptrs.delete(e.pointerId); if (p.dead) return; if (p.btn) { pressed = ''; if (p.alone && T - p.t < 1.5) p.btn.tap(); return; } const q = pos(e); p.x = q.x; p.y = q.y; scr.up(p); }
+function lost(e) { const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(e.pointerId); pressed = ''; if (!p.dead && !p.btn) scr.cancel(p); }
+
+/* iOS sometimes never says that a finger is gone: the list of real touches tells */
+function prune(e) { if (!e.touches) return; const a = [...ptrs.values()].filter(p => p.type !== 'mouse'); a.slice(0, Math.max(0, a.length - e.touches.length)).forEach(p => lost({ pointerId: p.id })); if (e.touches.length === 1 && a.length > 1) a[a.length - 1].alone = true; }
+
+/* the browser threw the pictures away (long time in the background): make them again from the strokes */
+function redraw() { Gallery.pics = {}; Chooser.pic = null; for (const o of [thingCache, stampCache]) for (const k in o) delete o[k]; for (const [p, r] of MASKS.splice(0)) delete p._mk[r]; if (scr === Draw) Draw.resize(); else if (scr !== Gallery && scr !== Chooser) go(scr); }
+
+function start(keep) {
+  main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); Box.load(); Box.changed = id => Gallery.forget(id);
+  if (keep && keep.sect >= 0) Gallery.sect = keep.sect % 4; go(Gallery); if (keep && keep.draw && PICS[keep.draw]) { Draw.id = keep.draw; go(Draw); }
+  main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);
+  main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY); }, { passive: false });
+  for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); if (n === 'touchend') Snd.on(); if (n === 'touchstart' || n === 'touchmove') prune(e); }, { passive: false });
+  let f1, f2; self.addEventListener('resize', () => { clearTimeout(f1); clearTimeout(f2); f1 = setTimeout(fit, 120); f2 = setTimeout(fit, 600); }); main.addEventListener('contextrestored', redraw); document.addEventListener('visibilitychange', () => { if (document.hidden) { for (const id of [...ptrs.keys()]) lost({ pointerId: id }); if (scr === Draw) Draw.keep(); Box.push(); Snd.close(); } }); self.addEventListener('pagehide', () => { if (scr === Draw) { if (Draw.act) Draw.lift(Draw.act); Draw.keep(); } Box.push(); });
+  self.requestAnimationFrame(loop); Box.cloud();
+}

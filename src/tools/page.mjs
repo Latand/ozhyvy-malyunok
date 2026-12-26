@@ -1,0 +1,18 @@
+// Loads the finished page in jsdom (a page model, not a browser) with a strict Skia canvas behind it, under several hostile conditions.
+import { JSDOM, VirtualConsole } from 'jsdom'; import { createCanvas, Path2D } from '@napi-rs/canvas'; import fs from 'fs'; import { page, ART, SITE } from '../build.mjs';
+const old = process.argv[2], hook = 'window.__t = () => ({ scr, Draw, Chooser, Gallery });\n', sleep = ms => new Promise(r => setTimeout(r, ms));
+async function one(name, { html, url = 'https://example.org/', claude, before, grow }) {
+  const vc = new VirtualConsole(), errs = []; vc.on('jsdomError', e => errs.push(e.message.slice(0, 120))); vc.on('error', e => errs.push(String(e).slice(0, 120)));
+  const dom = new JSDOM(html, { url, runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc, beforeParse(w) {
+    w.Path2D = Path2D; if (claude) w.claude = claude; w.innerWidth = grow ? 0 : 1024; w.innerHeight = grow ? 0 : 700; const mk = w.document.createElement.bind(w.document); w.document.createElement = t => t === 'canvas' ? createCanvas(300, 150) : mk(t); const real = createCanvas(300, 150);
+    Object.defineProperty(w.HTMLCanvasElement.prototype, '_canvas', { get: () => real }); w.HTMLCanvasElement.prototype.getContext = function () { real.width = this.width; real.height = this.height; return real.getContext('2d'); }; w.HTMLCanvasElement.prototype.setPointerCapture = () => {}; if (before) before(w); } });
+  const w = dom.window; if (grow) setTimeout(() => { w.innerWidth = 1024; w.innerHeight = 700; }, 600); await sleep(4200);
+  const c = w.document.getElementById('game'), ev = (n, x, y) => { const e = new w.MouseEvent(n, { clientX: x, clientY: y, bubbles: true, cancelable: true }); Object.defineProperty(e, 'pointerId', { value: 1 }); Object.defineProperty(e, 'pointerType', { value: 'touch' }); c.dispatchEvent(e); }, tap = async (x, y) => { ev('pointerdown', x, y); await sleep(60); ev('pointerup', x, y); await sleep(1000); };
+  let r = 'started ' + !!w.ozOn, t = w.__t && w.__t(); if (t && t.scr) { await tap(200, 200); t = w.__t(); if (t.scr === t.Chooser) { const b = t.Chooser.btns[1]; await tap(b.x, b.y); t = w.__t(); const s = t.Draw.slots[0]; await tap(s.x, s.y); ev('pointerdown', 400, 200); for (let i = 0; i < 20; i++) { ev('pointermove', 400 + i * 9, 200 + i * 3); await sleep(8); } ev('pointerup', 580, 260); await sleep(300); r += ', drew ' + t.Draw.sh.ops.length; } }
+  const m = w.document.getElementById('msg'); console.log(name.padEnd(46), r, m ? '| on the page: ' + m.textContent.slice(0, 90).trim() : '', '| errors', errs.length, errs[0] || ''); w.close();
+}
+const N = page(ART, hook), P = page(SITE, hook), clash = '<script>const S = 1, W = 2, H = 3, E = 4; function start() {}</script>', hung = { hot: { snapshot() {}, ready() {} }, use: () => new Promise(() => {}) };
+const jobs = [['artifact page, host answers', { html: N, claude: { hot: { snapshot() {}, ready: f => f({}) }, use: async () => null } }], ['artifact page, host never answers', { html: N, claude: hung }], ['artifact page, names clash with the host', { html: N.replace('<head>', '<head>' + clash) }], ['artifact page, frame has no size at first', { html: N, grow: 1 }],
+  ['site page, plain web address', { html: P }], ['site page, storage closed (opaque address)', { html: P, url: 'about:blank' }], ['site page, opened as a file', { html: P, url: 'file:///home/user/index.html' }]];
+if (old) { const O = fs.readFileSync(old, 'utf8'); jobs.push(['OLD page, host never answers', { html: O, claude: hung }], ['OLD page, names clash with the host', { html: O.replace('<head>', '<head>' + clash) }], ['OLD page, frame has no size at first', { html: O, grow: 1 }]); }
+await Promise.all(jobs.map(j => one(...j))); process.exit(0);

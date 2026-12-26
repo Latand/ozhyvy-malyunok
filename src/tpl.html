@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Оживи малюнок</title>
+<!--HEAD-->
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+@font-face{font-family:Shantell;font-weight:700;src:url(data:font/woff2;base64,/*FONT*/) format("woff2")}
+html,body{margin:0;height:100%;overflow:hidden;background:#ffcb45;overscroll-behavior:none}
+#game{display:block;position:fixed;top:0;left:0;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#msg{position:fixed;top:38%;left:8%;right:8%;text-align:center;color:#7a4a00;font:700 24px/1.4 Shantell,system-ui,sans-serif}
+#msg small{display:block;margin-top:12px;font:14px/1.4 system-ui,sans-serif;user-select:text;-webkit-user-select:text}
+</style>
+</head>
+<body>
+<div id="msg">Дістаю фарби…<noscript><small>Для гри потрібен JavaScript.</small></noscript></div>
+<canvas id="game" role="img" aria-label="Оживи малюнок: гра, у якій дитина малює пальцем, а малюнок оживає"></canvas>
+<script>
+/* if anything stops the game, say so on the page instead of staying empty */
+window.ozFail = function (e) {
+  var m = document.getElementById('msg'); if (!m) return; m.textContent = 'Ой, гра не запустилася'; m.style.zIndex = 9;
+  var s = document.createElement('small'); s.textContent = String((e && (e.stack || e.message)) || e).slice(0, 400); m.appendChild(s);
+};
+window.addEventListener('error', function (e) { if (!window.ozOn) window.ozFail(e.error || e.message); });
+</script>
+<script>
+(() => {                                           // nothing here is global, so no other script on the page can clash with it
+/*CODE*/
+/*TEST*/
+let begun = false;
+const run = d => { if (begun) return; begun = true; try { start(d || {}); } catch (e) { self.ozFail(e); } };
+const paint = d => { setTimeout(() => run(d), 900); if (document.fonts && document.fonts.load) document.fonts.load('700 20px Shantell', 'абв').then(() => run(d), () => run(d)); else run(d); };
+let hot = null; try { hot = self.claude && self.claude.hot; } catch (e) { /* not on claude.ai */ }
+try { if (hot && hot.snapshot) hot.snapshot(() => ({ sect: Gallery.sect, draw: scr === Draw ? Draw.id : null })); } catch (e) { /* only a convenience */ }
+if (hot && hot.ready) { try { hot.ready(paint); } catch (e) { paint({}); } setTimeout(() => paint({}), 1200); } else paint({});   // never wait for the host longer than this
+})();
+</script>
+</body>
+</html>
