@@ -1,0 +1,85 @@
+/* The brushes for colouring. A brush paints piece by piece along the finger; the same stroke always comes out the same.
+   A brush gets: t the canvas in picture units, o the stroke {c colour, w width, p points}, i the number of the newest point.
+   fill: how the rest of a nearly finished area is closed (null: the brush leaves gaps on purpose). */
+const COLORS = ['#ff3b3b', '#ff8a1f', '#ffc400', '#3ec44b', '#2b9cff', '#8a4dff', '#ff5fb0', '#8a5a33'];
+const BRUSHES = ['marker', 'water', 'chalk', 'fur', 'glitter', 'rainbow', 'stars', 'bubbles', 'neon', 'spray', 'flowers', 'knit'];
+const RAIN = ['#ff4d4d', '#ff9a2e', '#ffd92e', '#4fd15c', '#35a7ff', '#9a5cff'];
+const BWIDE = [1, 1.25, 1.05, 1.2, 1, 1.25, 1.2, 1.35, 1, 1.35, 1.25, 1.15];             // how wide a brush is beside the marker
+const brnd = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+const tiles = {};
+/* a texture that repeats: chalk grain, glitter */
+function tile(kind, c) {
+  const key = kind + c; if (tiles[key]) return tiles[key]; const n = 160, cv = newCanvas(n, n), x = cv.getContext('2d'), C = COLORS[c];
+  if (kind === 'chalk') { x.fillStyle = mix(C, '#ffffff', .12); x.fillRect(0, 0, n, n); x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 1500; i++) { const a = brnd(i + c) * n, b = brnd(i * 3.1 + 7) * n, r = .7 + brnd(i * 1.7) * 2.1; x.globalAlpha = .35 + brnd(i * 5) * .65; x.fillRect(a, b, r * 2.4, r); } x.globalCompositeOperation = 'source-over'; x.globalAlpha = .5; x.fillStyle = mix(C, '#ffffff', .5); for (let i = 0; i < 260; i++) x.fillRect(brnd(i * 9) * n, brnd(i * 11 + 3) * n, 3, 1.5); }
+  if (kind === 'glitter') { x.fillStyle = C; x.fillRect(0, 0, n, n); for (let i = 0; i < 720; i++) { const a = brnd(i * 1.3 + c) * n, b = brnd(i * 2.9 + 5) * n, r = 1 + brnd(i * 7) * 2.6, q = brnd(i * 13); x.fillStyle = q < .3 ? mix(C, '#ffffff', .75) : q < .55 ? mix(C, '#2a0f4a', .35) : q < .7 ? '#ffffff' : q < .8 ? '#ffe98a' : mix(C, '#ffffff', .35); x.save(); x.translate(a, b); x.rotate(q * 9); x.fillRect(-r, -r * .7, r * 2, r * 1.4); x.restore(); } }
+  return tiles[key] = cv;
+}
+const tileOf = (t, kind, c) => t.createPattern(tile(kind, c), 'repeat');
+const wets = {};
+function wet(c) {                                  // one wet spot of watercolour: light inside, darker at the rim
+  if (wets[c]) return wets[c]; const n = 128, cv = newCanvas(n, n), x = cv.getContext('2d'), C = COLORS[c]; x.translate(n / 2, n / 2);
+  const path = k => { x.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, r = n * .43 * k * (1 + .07 * Math.sin(a * 3 + c) + .05 * Math.sin(a * 7 + 2) + .03 * Math.sin(a * 13)); x.lineTo(Math.cos(a) * r, Math.sin(a) * r); } x.closePath(); };
+  path(1); x.fillStyle = C; x.globalAlpha = .55; x.fill(); path(.98); x.globalAlpha = .9; x.lineWidth = 3; x.strokeStyle = mix(C, '#1c0f40', .22); x.stroke(); path(.62); x.globalAlpha = .35; x.fillStyle = mix(C, '#ffffff', .4); x.fill(); return wets[c] = cv;
+}
+function starPath(t, r, n = 5, q = .46) { t.beginPath(); for (let i = 0; i < n * 2; i++) { const k = i % 2 ? r * q : r, a = i * Math.PI / n - Math.PI / 2; t.lineTo(Math.cos(a) * k, Math.sin(a) * k); } t.closePath(); }
+function heartPath(t, r) { const k = r / 52; t.beginPath(); t.moveTo(0, 48 * k); t.bezierCurveTo(-78 * k, 0, -58 * k, -52 * k, -28 * k, -50 * k); t.bezierCurveTo(-10 * k, -50 * k, 0, -36 * k, 0, -26 * k); t.bezierCurveTo(0, -36 * k, 10 * k, -50 * k, 28 * k, -50 * k); t.bezierCurveTo(58 * k, -52 * k, 78 * k, 0, 0, 48 * k); }
+
+function brush(t, o, i, end) {
+  const p = o.p, B = o.t || 0, w = o.w, C = COLORS[o.c], X = p[i * 2], Y = p[i * 2 + 1], at = j => [p[Math.max(0, j) * 2], p[Math.max(0, j) * 2 + 1]], [ax, ay] = at(i - 1), mid = j => { const a = at(j - 1), b = at(j); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
+  const len = Math.hypot(X - ax, Y - ay), ang = i ? Math.atan2(Y - ay, X - ax) : 0, seed = p[0] * .37 + p[1] * .11;
+  /* the newest `back` pieces of the smooth line */
+  const path = (back = 1) => { t.beginPath(); if (!i) { t.moveTo(X, Y); t.lineTo(X + .1, Y); return; } const a = Math.max(1, i - back + 1), s = a > 1 ? mid(a - 1) : at(0); t.moveTo(s[0], s[1]); for (let j = a; j <= i; j++) { const q = at(j - 1), m = mid(j); t.quadraticCurveTo(q[0], q[1], m[0], m[1]); } if (end) t.lineTo(X, Y); };
+  const line = (col, k, back) => { t.strokeStyle = col; t.lineWidth = w * k; path(back); t.stroke(); };
+  /* stamps along the way, always the same distance apart */
+  const walk = (gap, put) => { if (end) return; if (!i) { put(X, Y, 0, o._k++); o._n = gap; return; } let d = o._n || 0; while (d <= len) { put(ax + (X - ax) * d / len, ay + (Y - ay) * d / len, ang, o._k++); d += gap; } o._n = d - len; };
+  const R = (n, k) => brnd(seed + n * 3.7 + k * 17.3), spot = (x, y, r, col, a = 1) => { t.globalAlpha = a; t.fillStyle = col; t.beginPath(); t.arc(x, y, r, 0, 7); t.fill(); t.globalAlpha = 1; };
+  if (B === 1) walk(w * .15, (x, y, a, n) => { const s = w * (.92 + R(n, 1) * .24); t.save(); t.translate(x + (R(n, 2) - .5) * w * .08, y + (R(n, 3) - .5) * w * .08); t.rotate(R(n, 4) * 6.3); t.globalAlpha = .2; t.drawImage(wet(o.c), -s * .58, -s * .58, s * 1.16, s * 1.16); t.restore(); });
+  else if (B === 2) { line(tileOf(t, 'chalk', o.c), 1); walk(w * .2, (x, y, a, n) => { for (let j = 0; j < 3; j++) { const q = (R(n, j) > .5 ? 1 : -1) * w * (.47 + R(n, j + 5) * .1); spot(x - Math.sin(a) * q, y + Math.cos(a) * q, 1 + R(n, j + 9) * 2, C, .6); } }); }
+  else if (B === 3) walk(w * .1, (x, y, a, n) => {
+    if (n % 3 === 0) spot(x, y, w * .36, mix(C, '#2a0f4a', .16));
+    for (let j = 0; j < 6; j++) { const q = (R(n, j) - .5) * w * .8, h = w * (.28 + R(n, j + 7) * .26), d = a + Math.PI + (q / w) * -1.9 + (R(n, j + 14) - .5) * .7, k = R(n, j + 21), hx = x - Math.sin(a) * q, hy = y + Math.cos(a) * q; t.strokeStyle = k < .32 ? mix(C, '#ffffff', .42) : k < .62 ? mix(C, '#ffffff', .16) : k < .84 ? C : mix(C, '#2a0f4a', .3); t.lineWidth = w * (.05 + R(n, j + 28) * .045); t.beginPath(); t.moveTo(hx, hy); t.quadraticCurveTo(hx + Math.cos(d) * h * .6, hy + Math.sin(d) * h * .6, hx + Math.cos(d + .35) * h, hy + Math.sin(d + .35) * h); t.stroke(); }
+  });
+  else if (B === 4) line(tileOf(t, 'glitter', o.c), 1);
+  else if (B === 5) {                              // a real rainbow: six ribbons side by side
+    const n1 = [-Math.sin(ang), Math.cos(ang)], b0 = i > 1 ? at(i - 2) : null, a0 = b0 ? Math.atan2(ay - b0[1], ax - b0[0]) : ang, n0 = [-Math.sin(a0), Math.cos(a0)], s = i > 1 ? mid(i - 1) : at(0), m = end || !i ? [X, Y] : mid(i); if (!i) return;
+    t.save(); t.lineCap = 'butt'; for (let j = 0; j < 6; j++) { const q = (j - 2.5) * w / 6, S = [s[0] + n0[0] * q, s[1] + n0[1] * q], E2 = [m[0] + n1[0] * q, m[1] + n1[1] * q], K = [ax + (n0[0] + n1[0]) / 2 * q, ay + (n0[1] + n1[1]) / 2 * q], u = [E2[0] - K[0], E2[1] - K[1]], l = Math.hypot(u[0], u[1]) || 1; t.strokeStyle = RAIN[j]; t.lineWidth = w / 6 + 1.6; t.beginPath(); t.moveTo(S[0], S[1]); t.quadraticCurveTo(K[0], K[1], E2[0], E2[1]); t.lineTo(E2[0] + u[0] / l * 1.4, E2[1] + u[1] / l * 1.4); t.stroke(); } t.restore();
+  }
+  else if (B === 6) { walk(w * .14, (x, y, a, n) => { spot(x, y, w * .5, mix(C, '#ffffff', .68)); if (n % 3 || n < 3) return; const s = w * (.13 + R(n, 1) * .13), bx = x - Math.cos(a) * w * .42 - Math.sin(a) * (R(n, 2) - .5) * w * .62, by = y - Math.sin(a) * w * .42 + Math.cos(a) * (R(n, 2) - .5) * w * .62; o._q = (o._q || []).concat([[bx, by, s, R(n, 3) * 6, R(n, 4)]]).slice(-6); }); for (const [x, y, s, q, k] of o._q || []) { t.save(); t.translate(x, y); t.rotate(q); starPath(t, s); t.fillStyle = k < .25 ? '#ffffff' : k < .4 ? '#ffd93b' : C; t.lineJoin = 'round'; t.lineWidth = s * .3; t.strokeStyle = t.fillStyle; t.stroke(); t.fill(); t.restore(); } }
+  else if (B === 7) walk(w * .3, (x, y, a, n) => { spot(x, y, w * .42, C, .09); for (let j = 0; j < 3; j++) { const s = w * (.09 + R(n, j) * R(n, j + 3) * .26), bx = x + (R(n, j + 6) - .5) * w * .8, by = y + (R(n, j + 9) - .5) * w * .8, col = mix(C, '#ffffff', R(n, j + 12) * .35); spot(bx, by, s, col, .28); t.lineWidth = Math.max(2, s * .16); t.strokeStyle = col; t.beginPath(); t.arc(bx, by, s, 0, 7); t.stroke(); spot(bx - s * .34, by - s * .38, s * .22, '#ffffff', .95); } });
+  else if (B === 8) { line(C, 1); line(mix(C, '#ffffff', .4), .62, 4); line('#ffffff', .24, 7); }
+  else if (B === 9) walk(w * .12, (x, y, a, n) => { for (let j = 0; j < 11; j++) { const r = Math.pow(R(n, j), .75) * w * .56, q = R(n, j + 20) * 6.3, k = R(n, j + 40); spot(x + Math.cos(q) * r, y + Math.sin(q) * r, 1.2 + k * k * w * .055, k < .3 ? mix(C, '#ffffff', .4) : k < .8 ? C : mix(C, '#2a0f4a', .25), .9); } });
+  else if (B === 10) { walk(w * .16, (x, y, a, n) => { spot(x, y, w * .5, mix(C, '#ffffff', .76)); if (n % 4 !== 2) return; const f = n % 8 === 2; o._q = (o._q || []).concat([[x - Math.cos(a) * w * .4 - Math.sin(a) * (f ? -.17 : .17) * w, y - Math.sin(a) * w * .4 + Math.cos(a) * (f ? -.17 : .17) * w, w * (f ? .23 : .17), (R(n, 3) - .5) * 1.2, f]]).slice(-4); });
+    for (const [x, y, s, q, f] of o._q || []) { t.save(); t.translate(x, y); t.rotate(q); if (f) { t.fillStyle = C; for (let j = 0; j < 5; j++) { const g = j * Math.PI * .4; t.beginPath(); t.arc(Math.cos(g) * s * .55, Math.sin(g) * s * .55, s * .42, 0, 7); t.fill(); } t.fillStyle = o.c === 2 ? '#ff8a1f' : '#ffd93b'; t.beginPath(); t.arc(0, 0, s * .34, 0, 7); t.fill(); } else { heartPath(t, s); t.fillStyle = mix(C, '#ffffff', .25); t.fill(); } t.restore(); } }
+  else if (B === 11) walk(w * .24, (x, y, a, n) => {   // knitting: two columns of stitches
+    spot(x, y, w * .46, mix(C, '#2a0f4a', .34)); if (n) { const q = [x - Math.cos(a) * w * .2, y - Math.sin(a) * w * .2, a]; o._q = (o._q || []).concat([q]).slice(-3); }
+    for (const [sx, sy, g] of o._q || []) for (const k of [-1, 1]) for (const v of [-1, 1]) { t.save(); t.translate(sx, sy); t.rotate(g); t.translate(0, k * w * .23 + v * w * .1); t.rotate(v * -.62); t.fillStyle = v < 0 ? mix(C, '#ffffff', .22) : C; t.beginPath(); t.ellipse(0, 0, w * .19, w * .085, 0, 0, 7); t.fill(); t.restore(); }
+  });
+  else line(C, 1);
+}
+/* the colour with which an almost finished area is closed */
+const brushFill = (t, b, c) => { const C = COLORS[c]; return b === 2 ? tileOf(t, 'chalk', c) : b === 4 ? tileOf(t, 'glitter', c) : b === 1 ? mix(C, '#ffffff', .38) : b === 3 ? mix(C, '#2a0f4a', .1) : b === 6 ? mix(C, '#ffffff', .68) : b === 10 ? mix(C, '#ffffff', .76) : b === 11 ? mix(C, '#2a0f4a', .2) : b === 7 ? mix(C, '#ffffff', .8) : b === 9 ? mix(C, '#ffffff', .72) : b === 5 ? '#fff1c4' : C; };
+
+/* Paint that lives: glitter twinkles, bubbles rise, neon breathes. fx: a grid that remembers which brush lies where */
+const LIVE = new Set([4, 5, 6, 7, 8, 10]), FXN = 420, FXP = Array.from({ length: FXN }, (_, i) => [((i * .61803) % 1) * 1000, (i + .5) / FXN * 1000, brnd(i * 3.3), brnd(i * 7.7)]);
+const liveOf = (fx, sh) => { if (!fx) return []; const bg = sh ? regions(sh.pg).bg : -1; const out = []; FXP.forEach(([x, y, a, b]) => { const v = fx[Math.floor(y / 4) * 250 + Math.floor(x / 4)]; if (v && LIVE.has((v - 1) >> 3) && (!sh || sh.lab[Math.floor(y / 4) * 250 + Math.floor(x / 4)] !== bg)) out.push([x, y, a, b, (v - 1) >> 3, (v - 1) & 7]); }); return out; };
+function drawLive(c, L) {
+  if (!L.length) return; c.save();
+  for (const [x, y, a, b, k, col] of L) {
+    const q = (T * (.45 + a * .5) + b * 7) % 1, up = Math.sin(q * Math.PI);
+    if (k === 4) { if ((T * .5 + b * 5) % 3 > 1.6) continue; const s = (7 + a * 13) * up; c.fillStyle = a > .3 ? '#ffffff' : '#fff3a8'; c.beginPath(); c.moveTo(x, y - s); c.quadraticCurveTo(x, y, x + s, y); c.quadraticCurveTo(x, y, x, y + s); c.quadraticCurveTo(x, y, x - s, y); c.quadraticCurveTo(x, y, x, y - s); c.fill(); }
+    else if (k === 5) { if (b > .5) continue; c.globalAlpha = up * .75; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, 3 + a * 7, 0, 7); c.fill(); }
+    else if (k === 6) { if (b > .4) continue; c.save(); c.translate(x, y); c.rotate(T * (a - .5) * 3); c.globalAlpha = up; starPath(c, 6 + a * 11); c.fillStyle = a > .5 ? '#ffffff' : '#ffd93b'; c.fill(); c.restore(); }
+    else if (k === 7) { if (b > .7) continue; const s = 5 + a * 11, yy = y - q * 46, xx = x + Math.sin(T * 2 + b * 9) * 6; c.globalAlpha = up * .9; c.lineWidth = 2.5; c.strokeStyle = mix(COLORS[col], '#ffffff', .2); c.beginPath(); c.arc(xx, yy, s, 0, 7); c.stroke(); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(xx - s * .35, yy - s * .35, s * .25, 0, 7); c.fill(); }
+    else if (k === 8) { c.globalAlpha = (.5 + .5 * Math.sin(T * 3 + y * .012)) * .16; c.fillStyle = mix(COLORS[col], '#ffffff', .7); c.beginPath(); c.arc(x, y, 34, 0, 7); c.fill(); }
+    else if (k === 10) { if (b > .22) continue; c.save(); c.translate(x, y - q * 30); c.globalAlpha = up; heartPath(c, 8 + a * 9); c.fillStyle = mix(COLORS[col], '#ffffff', .1); c.fill(); c.restore(); }
+    c.globalAlpha = 1;
+  }
+  c.restore();
+}
+/* a little scribble that shows what a brush does */
+const icons = {};
+function brushIcon(b, c, px) {
+  const key = b + '|' + c + '|' + px; if (icons[key]) return icons[key]; const cv = newCanvas(px, px), x = cv.getContext('2d'); x.scale(px / 200, px / 200); x.lineCap = x.lineJoin = 'round';
+  const o = { c, t: b, w: b === 5 ? 78 : 66, p: [], _k: 0, _n: 0 }, n = 22; for (let i = 0; i <= n; i++) { const q = i / n; o.p.push(38 + q * 124, 100 + Math.sin(q * 6.6 - .4) * 34 * (1 - q * .25)); brush(x, o, i); } brush(x, o, n, true);
+  return icons[key] = cv;
+}

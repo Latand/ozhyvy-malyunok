@@ -172,7 +172,7 @@ function regions(pic) {
     if (!open[i] || lab[i]) continue;
     let h = 0, t = 0; q[t++] = i; const id = n + 1; lab[i] = id;
     while (h < t) { const c = q[h++], cx = c % RN; for (const m of [cx > 0 ? c - 1 : -1, cx < RN - 1 ? c + 1 : -1, c - RN, c + RN]) if (m >= 0 && m < N && open[m] && !lab[m]) { lab[m] = id; q[t++] = m; } }
-    if (t < 60) { for (let k = 0; k < t; k++) { lab[q[k]] = 0; open[q[k]] = 0; } } else { n++; size[n] = t; }
+    if (t < (pic.least || 60)) { for (let k = 0; k < t; k++) { lab[q[k]] = 0; open[q[k]] = 0; } } else { n++; size[n] = t; }
   }
   // lines belong to the nearest area, so that paint reaches under them
   let fr = []; for (let i = 0; i < N; i++) if (lab[i]) { const cx = i % RN; if ((cx > 0 && !lab[i - 1]) || (cx < RN - 1 && !lab[i + 1]) || (i >= RN && !lab[i - RN]) || (i < N - RN && !lab[i + RN])) fr.push(i); }

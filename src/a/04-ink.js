@@ -1,12 +1,13 @@
 /* A sheet of paper with ink on it. Strokes are kept as points in picture units, so they can be drawn again at any size.
    A stroke: {c: colour 0..7, or b: brush 0..7 (dark sheet), w: width, p: [x,y,x,y...], e:1 rubber, r: colouring area, g:1 a gap filled by the game}
-   Also {f: area, c} = the rest of an area filled, {x: area} = an area wiped clean. */
-const COLORS = ['#ff3b3b', '#ff8a1f', '#ffc400', '#3ec44b', '#2b9cff', '#8a4dff', '#ff5fb0', '#8a5a33'];
+   Also {f: area, c} = the rest of an area filled, {x: area} = an area wiped clean.
+   m:1 = the finger goes over the small lines of the picture (whiskers, stripes, a scarf) and they appear in its colour;
+   {k:1} = the outlines are ready, colouring begins: from here strokes with r (area) and t (brush) lie on a layer of paint under the outlines, z:1 = a rubber for the paint. */
 const GLOW = ['#ffe14d', '#ff6fb5', '#9be8ff', '#c79bff', '#5ff0d0', '#fff2b8', '#7dff6b', '#ff9a4d'];   // star heart flake flower bubble moon neon rainbow
 const SOFT = ['#ff9d9d', '#ffc48f', '#ffe27a', '#9ee1a5', '#95cdff', '#c4a6ff', '#ffafd7', '#e3b284'], GLOWFILL = ['#5a35b8', '#8f2f73', '#2a5f9e', '#5b3aa8', '#1f7a78', '#4a4ab0', '#1f6f5a', '#6a35a8'];
 const modeOf = id => PICS[id] && PICS[id].mode || (id[0] === 'n' ? 'dark' : id[0] === 'r' ? 'paint' : 'line');   // a picture may say itself: mode 'line', 'paint' or 'dark'
 const rand = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
-const PAD = 60, GN = 250;                          // grid for "how much of the area is painted": 4 units a cell
+const clampG = v => Math.max(0, Math.min(249, v / 4)), PAD = 60, GN = 250;                          // grid for "how much of the area is painted": 4 units a cell
 
 const stampCache = {}, MASKS = [];
 function stamp(b, px) {                            // one glowing star, heart, ... drawn once and reused
@@ -27,30 +28,37 @@ const isLineBrush = b => b >= 6;
 
 class Sheet {
   /* k: device pixels in a picture unit; box: the visible paper in picture units; pt: picture units in one point of the screen */
-  constructor(id, k, box = { x: -PAD, y: -PAD, w: 1000 + PAD * 2, h: 1000 + PAD * 2 }, pt = 1.5) {
+  constructor(id, k, box = { x: -PAD, y: -PAD, w: 1000 + PAD * 2, h: 1000 + PAD * 2 }, pt = 1.5, only = null) {
     this.id = id; this.pic = PICS[id]; this.mode = modeOf(id); this.k = k; this.box = box; this.pt = pt; this.ops = [];
     this.ink = newCanvas(Math.max(1, Math.ceil(box.w * k)), Math.max(1, Math.ceil(box.h * k))); this.c = this.ink.getContext('2d'); this.unit(this.c);
-    this.tmp = null; this.reset();
+    this.tmp = null; this.only = only; this.reset();
   }
   unit(c) { c.setTransform(this.k, 0, 0, this.k, -this.box.x * this.k, -this.box.y * this.k); c.lineCap = c.lineJoin = 'round'; }
   reset() {
     this.c.save(); this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.clearRect(0, 0, this.ink.width, this.ink.height); this.c.restore();
-    if (this.mode === 'paint') {
-      const rg = regions(this.pic); this.grid = new Uint8Array(GN * GN); this.lab = this.pic._gl || (this.pic._gl = (() => { const g = new Uint8Array(GN * GN); for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) g[y * GN + x] = rg.lab[(y * 2 + 1) * RN + x * 2 + 1]; return g; })());
-      this.all = new Int32Array(rg.n + 1); this.got = new Int32Array(rg.n + 1); for (const r of this.lab) this.all[r]++;
-    } else {
+    free(this.pc, this.dl); this.pc = this.dl = this.fx = this.pg = null; this.dn = this.dg = 0;
+    if (this.mode === 'paint') this.areas(this.pic);
+    else {
       this.st = steps(this.pic).map((s, si) => {
         let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const n = s.runs.reduce((q, r) => q + r.length, 0);
         s.runs.forEach(r => r.forEach(q => { a = Math.min(a, q[0]); c = Math.max(c, q[0]); b = Math.min(b, q[1]); d = Math.max(d, q[1]); }));
         const side = Math.max(60, Math.min(c - a, d - b) || 60);
         return { si, s: s.s, parts: s.parts, n, tol: Math.max(18 * this.pt, Math.min(30 * this.pt, side * .35)), done: false, runs: s.runs.map(r => ({ p: r, cov: new Array(r.length).fill(null) })) };
       });
+      // the small lines: where they are, on a coarse grid
+      this.dc = this.pic._dc || (this.pic._dc = (() => { const v = lineSheet(this.pic, GN, '#000000', p => !p.s, false, null, .8), a = v.getContext('2d').getImageData(0, 0, GN, GN).data, g = new Uint8Array(GN * GN); for (let i = 0; i < g.length; i++) g[i] = a[i * 4 + 3] > 90 ? 1 : 0; free(v); return g; })());
+      this.dc = this.dc.slice(); for (const v of this.dc) this.dn += v; if (this.dn < 30) this.dn = 0;
     }
   }
+  /* the areas for colouring. pg: the picture whose lines divide them */
+  areas(pg) {
+      this.pg = pg; const rg = regions(pg); this.grid = new Uint8Array(GN * GN); this.fx = new Uint8Array(GN * GN); this.lab = pg._gl || (pg._gl = (() => { const g = new Uint8Array(GN * GN); for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) g[y * GN + x] = rg.lab[(y * 2 + 1) * RN + x * 2 + 1]; return g; })());
+      this.all = new Int32Array(rg.n + 1); this.got = new Int32Array(rg.n + 1); for (const r of this.lab) this.all[r]++;
+  }
   key(o) { return o.b !== undefined ? o.b : o.c; }
-  area(x, y) { const cl = v => Math.max(0, Math.min(RN - 1, Math.round(v / 2))); return regions(this.pic).lab[cl(y) * RN + cl(x)]; }
+  area(x, y) { const cl = v => Math.max(0, Math.min(RN - 1, Math.round(v / 2))); return regions(this.pg).lab[cl(y) * RN + cl(x)]; }
   mask(r) {                                        // white where the area is; for the background: white where it is NOT
-    const P = this.pic; P._mk = P._mk || {}; if (P._mk[r]) return P._mk[r];
+    const P = this.pg; P._mk = P._mk || {}; if (P._mk[r]) return P._mk[r];
     const cv = newCanvas(RN, RN), c = cv.getContext('2d'), im = c.createImageData(RN, RN), g = regions(P), inv = r === g.bg;
     for (let i = 0; i < g.lab.length; i++) if ((g.lab[i] === r) !== inv) im.data[i * 4 + 3] = 255;
     c.putImageData(im, 0, 0); MASKS.push([P, r]); if (MASKS.length > 30) { const [p, i] = MASKS.shift(); free(p._mk[i]); delete p._mk[i]; } return P._mk[r] = cv;
@@ -59,27 +67,53 @@ class Sheet {
     const n = w > 512 || h > 512 ? 'big' : 'tmp', o = this[n]; if (o && o.width >= w && o.height >= h) return o.getContext('2d');
     free(o); return (this[n] = newCanvas(Math.max(w, 512), Math.max(h, 512))).getContext('2d');
   }
-  free() { free(this.ink, this.tmp, this.big); this.tmp = this.big = null; }
+  free() { free(this.ink, this.tmp, this.big, this.pc, this.dl); this.tmp = this.big = this.pc = this.dl = null; }
+  layer() { return this.pc ? this.pc.getContext('2d') : this.c; }       // where the paint goes
+  /* the outlines are ready: what she left untouched of the small lines gets a thin dark line, and the paper is divided into areas along HER lines */
+  mark() {
+    if (this.mode === 'paint' || this.pg) return; this.ops.push({ k: 1 }); const dark = this.mode === 'dark';
+    if (this.dn) { const l = lineSheet(this.pic, Math.round(1000 * this.k), dark ? '#e9e2ff' : DARKLINE, p => !p.s, false, this.only, .7), c = this.c; c.save(); c.globalCompositeOperation = 'destination-over'; c.drawImage(l, 0, 0, 1000, 1000); c.restore(); free(l); this.dg = this.dn; } if (this.only) return;
+    const big = p => { const b = bounds(p.d); return Math.min(b[2] - b[0], b[3] - b[1]) > 84; }, on = new Set(this.pic.parts.map(p => p.n).filter(Boolean));
+    const sig = this.st.map(s => s.runs.map(r => r.cov.filter((v, i) => v && i % 9 === 0).map(v => Math.round(v.x + v.y)).join()).join()).join('|'); this.pic._pgs = this.pic._pgs || {};
+    let pg = this.pic._pgs[sig]; if (!pg) { pg = { id: this.pic.id, least: 700, parts: this.pic.parts.filter(p => p.d && (!p.no || p.role === 'frame') && !p.solid && (!isLine(p) || (this.pic.orb && p.s && (p.role === 'line' || p.role === 'row'))) && (p.s || p.role === 'frame' || (big(p) && !(p.on && !on.has(p.on))))).map(p => ({ d: this.hers(p), n: p.n, on: p.on, i: p.i, f: p.f, role: p.role, src: p })) }; const o = this.pic._pgs; for (const k of Object.keys(o).slice(0, -2)) { for (const m in o[k]._mk || {}) free(o[k]._mk[m]); delete o[k]; } o[sig] = pg; }
+    this.areas(pg); this.pc = newCanvas(this.ink.width, this.ink.height); this.unit(this.pc.getContext('2d'));
+  }
+  /* the finger goes over the small lines */
+  reveal(o, ax, ay, X, Y) {
+    const c = this.c, k = this.k, B = this.box, h = o.w / 2 + 2, x0 = Math.max(0, Math.floor((Math.min(ax, X) - h - B.x) * k)), y0 = Math.max(0, Math.floor((Math.min(ay, Y) - h - B.y) * k)), w = Math.min(this.ink.width, Math.ceil((Math.max(ax, X) + h - B.x) * k)) - x0, q = Math.min(this.ink.height, Math.ceil((Math.max(ay, Y) + h - B.y) * k)) - y0;
+    if (!this.dl) this.dl = lineSheet(this.pic, Math.round(1000 * k), '#000000', p => !p.s, false, this.only, .85);
+    if (w > 0 && q > 0) { const t = this.scratch(w, q); t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, w, q); t.beginPath(); t.rect(0, 0, w, q); t.clip(); t.setTransform(k, 0, 0, k, -B.x * k - x0, -B.y * k - y0); t.lineCap = 'round'; t.strokeStyle = o.b !== undefined ? GLOW[o.b] : COLORS[o.c]; t.lineWidth = o.w; t.beginPath(); t.moveTo(ax, ay); t.lineTo(X + .1, Y); t.stroke(); t.globalCompositeOperation = 'destination-in'; t.drawImage(this.dl, 0, 0, 1000, 1000); t.restore(); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(t.canvas, 0, 0, w, q, x0, y0, w, q); c.restore(); }
+    this.cells(ax, ay, X, Y, o.w / 2, 2);
+  }
+  /* small lines under the finger: v 2 = seen, 1 = rubbed out again. How many are new */
+  cells(ax, ay, X, Y, R, v) {
+    const L = Math.hypot(X - ax, Y - ay), n = Math.max(1, Math.ceil(L / (R * .6))); let got = 0;
+    for (let j = 0; j <= n; j++) { const x = ax + (X - ax) * j / n, y = ay + (Y - ay) * j / n; for (let b = Math.max(0, Math.floor((y - R) / 4)); b <= Math.min(GN - 1, (y + R) / 4); b++) for (let a = Math.max(0, Math.floor((x - R) / 4)); a <= Math.min(GN - 1, (x + R) / 4); a++) { const i = b * GN + a; if (this.dc[i] && this.dc[i] !== v && (a * 4 + 2 - x) ** 2 + (b * 4 + 2 - y) ** 2 <= R * R) { this.dc[i] = v; got++; } } }
+    this.dg += v === 2 ? got : -got; if (v === 2) this.fresh = (this.fresh || 0) + got; return got;
+  }
+  /* an untouched small line near this point? */
+  nearSmall(x, y, R) { if (!this.dn) return false; for (let b = Math.max(0, Math.floor((y - R) / 4)); b <= Math.min(GN - 1, (y + R) / 4); b++) for (let a = Math.max(0, Math.floor((x - R) / 4)); a <= Math.min(GN - 1, (x + R) / 4); a++) if (this.dc[b * GN + a] === 1 && (a * 4 + 2 - x) ** 2 + (b * 4 + 2 - y) ** 2 <= R * R) return true; return false; }
   /* draw something only inside one area; bx = its bounds in units */
   inside(r, bx, fn, under) {
-    const c = this.c, k = this.k, B = this.box;
+    const c = this.layer(), k = this.k, B = this.box;
     const X = Math.max(0, Math.floor((bx[0] - B.x) * k) - 2), Y = Math.max(0, Math.floor((bx[1] - B.y) * k) - 2), W = Math.min(this.ink.width, Math.ceil((bx[2] - B.x) * k) + 2) - X, H = Math.min(this.ink.height, Math.ceil((bx[3] - B.y) * k) + 2) - Y;
     if (W <= 0 || H <= 0) return;
     const t = this.scratch(W, H); t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, W, H); t.beginPath(); t.rect(0, 0, W, H); t.clip(); t.setTransform(k, 0, 0, k, -B.x * k - X, -B.y * k - Y); t.lineCap = t.lineJoin = 'round';
-    fn(t); t.globalCompositeOperation = r === regions(this.pic).bg ? 'destination-out' : 'destination-in'; t.imageSmoothingEnabled = true; t.drawImage(this.mask(r), 0, 0, 1000, 1000); t.restore();
+    fn(t); t.globalCompositeOperation = r === regions(this.pg).bg ? 'destination-out' : 'destination-in'; t.imageSmoothingEnabled = true; t.drawImage(this.mask(r), 0, 0, 1000, 1000); t.restore();
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); if (under) c.globalCompositeOperation = under; c.drawImage(t.canvas, 0, 0, W, H, X, Y, W, H); c.restore();
   }
   begin(o) { o.p = o.p || []; o._n = 0; o._l = o.h || 0; o._k = 0; this.ops.push(o); return o; }
   add(o, x, y) { o.p.push(Math.round(x), Math.round(y)); this.seg(o); }
   /* draw the newest point of a stroke */
   seg(o, end) {
-    const p = o.p, i = p.length / 2 - 1, c = this.c; if (i < 0) return;
+    const p = o.p, i = p.length / 2 - 1, c = o.z ? this.layer() : this.c; if (i < 0) return;
     const X = p[i * 2], Y = p[i * 2 + 1], ax = i ? p[i * 2 - 2] : X, ay = i ? p[i * 2 - 1] : Y, len = Math.hypot(X - ax, Y - ay);
     const m0 = i > 1 ? [(p[i * 2 - 4] + ax) / 2, (p[i * 2 - 3] + ay) / 2] : [ax, ay], m1 = i ? [(ax + X) / 2, (ay + Y) / 2] : [X, Y];
     const line = (t, w) => { t.lineWidth = w; t.beginPath(); if (end) { t.moveTo(m1[0], m1[1]); t.lineTo(X, Y); } else if (!i) { t.moveTo(X, Y); t.lineTo(X + .1, Y); } else { t.moveTo(m0[0], m0[1]); t.quadraticCurveTo(ax, ay, m1[0], m1[1]); } t.stroke(); };
+    if (o.m) { if (!end) { this.reveal(o, ax, ay, X, Y); o._l += len; } return; }
     if (o.e) { c.save(); c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; line(c, o.w); c.restore(); }
     else if (o.r !== undefined) {
-      const q = o.w / 2 + 2; this.inside(o.r, [Math.min(m0[0], ax, m1[0], X) - q, Math.min(m0[1], ay, m1[1], Y) - q, Math.max(m0[0], ax, m1[0], X) + q, Math.max(m0[1], ay, m1[1], Y) + q], t => { t.strokeStyle = COLORS[o.c]; line(t, o.w); });
+const q = o.w * (o.t ? .85 : .5) + 2; this.inside(o.r, [Math.min(m0[0], ax, m1[0], X) - q, Math.min(m0[1], ay, m1[1], Y) - q, Math.max(m0[0], ax, m1[0], X) + q, Math.max(m0[1], ay, m1[1], Y) + q], t => brush(t, o, i, end));
     } else if (o.b === undefined) { c.strokeStyle = COLORS[o.c]; line(c, o.w); }
     else if (isLineBrush(o.b)) {
       const col = o.b === 7 ? `hsl(${(o._l * .5) % 360} 100% 65%)` : GLOW[o.b];
@@ -93,10 +127,11 @@ class Sheet {
   }
   /* remember what the stroke has covered */
   note(o, ax, ay, X, Y, len) {
-    if (this.mode === 'paint') {
-      const n = Math.max(1, Math.ceil(len / (o.w / 4))), R = o.w / 2;
-      for (let j = 1; j <= n; j++) this.dab(ax + (X - ax) * j / n, ay + (Y - ay) * j / n, R, o.e ? 0 : 1, o.r); return;
+    if (o.r !== undefined || o.z || this.mode === 'paint') {
+      if (!this.grid) return; const n = Math.max(1, Math.ceil(len / (o.w / 4))), R = o.w / 2, fx = o.e ? 0 : (o.t || 0) * 8 + (o.c || 0) + 1;
+      for (let j = 1; j <= n; j++) this.dab(ax + (X - ax) * j / n, ay + (Y - ay) * j / n, R, o.e ? 0 : 1, o.r, fx); return;
     }
+    if (o.e && this.dn) this.cells(ax, ay, X, Y, o.w / 2, 1);
     const R = o.e ? o.w / 2 : 0, L2 = len * len || 1, tight = o.w / 2 + 7; let fresh = 0, close = o.s, cd = 1e9;
     // a line belongs to the part it was started on and to the part it is nearest to; others count only when it really runs over them
     if (!o.e && !o.g) this.st.forEach((s, i) => { for (const r of s.runs) for (let j = 0; j < r.p.length; j += 2) { const d = (r.p[j][0] - X) ** 2 + (r.p[j][1] - Y) ** 2; if (d < cd) { cd = d; close = i; } } });
@@ -108,21 +143,22 @@ class Sheet {
     }
     this.fresh = (this.fresh || 0) + fresh;
   }
-  dab(x, y, R, v, only) {
+  dab(x, y, R, v, only, fx) {
     const a = Math.max(0, Math.floor((x - R) / 4)), b = Math.min(GN - 1, Math.ceil((x + R) / 4)), c = Math.max(0, Math.floor((y - R) / 4)), d = Math.min(GN - 1, Math.ceil((y + R) / 4));
-    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const n = j * GN + i, r = this.lab[n]; if (this.grid[n] === v || (v && r !== only)) continue; const dx = i * 4 + 2 - x, dy = j * 4 + 2 - y; if (dx * dx + dy * dy <= R * R) { this.grid[n] = v; this.got[r] += v ? 1 : -1; } }
+    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const n = j * GN + i, r = this.lab[n]; if ((this.grid[n] === v && this.fx[n] === fx) || (v && r !== only)) continue; const dx = i * 4 + 2 - x, dy = j * 4 + 2 - y; if (dx * dx + dy * dy <= R * R) { this.fx[n] = fx; if (this.grid[n] !== v) { this.grid[n] = v; this.got[r] += v ? 1 : -1; } } }
   }
   finish(o) { if (o.p && o.p.length > 2) this.seg(o, true); }
-  fillArea(r, c, grow) {                           // paint goes under what she has already painted
+  fillArea(r, c, grow, b) {                           // paint goes under what she has already painted
     const B = this.box, bx = [B.x, B.y, B.x + B.w, B.y + B.h];
-    this.inside(r, bx, t => { t.fillStyle = COLORS[c]; if (grow) { t.beginPath(); t.arc(grow[0], grow[1], grow[2], 0, 7); t.fill(); } else t.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); }, 'destination-over');
+    this.inside(r, bx, t => { t.fillStyle = brushFill(t, b || 0, c); if (grow) { t.beginPath(); t.arc(grow[0], grow[1], grow[2], 0, 7); t.fill(); } else t.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); }, 'destination-over');
   }
-  setArea(r, v) { for (let i = 0; i < this.lab.length; i++) if (this.lab[i] === r) this.grid[i] = v; this.got[r] = v ? this.all[r] : 0; }
+  setArea(r, v, fx = 0) { for (let i = 0; i < this.lab.length; i++) if (this.lab[i] === r) { this.grid[i] = v; if (!v || !this.fx[i]) this.fx[i] = fx; } this.got[r] = v ? this.all[r] : 0; }
   wipe(r) { const B = this.box; this.inside(r, [B.x, B.y, B.x + B.w, B.y + B.h], t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); this.setArea(r, 0); }
   /* put a whole saved drawing on the sheet */
   play(ops) {
     for (const o of ops) {
-      if (o.f !== undefined) { this.fillArea(o.f, o.c); this.setArea(o.f, 1); this.ops.push({ ...o }); continue; }
+      if (o.k) { this.mark(); continue; } if ((o.r !== undefined || o.f !== undefined || o.x !== undefined || o.z) && !this.pg) continue;
+      if (o.f !== undefined) { this.fillArea(o.f, o.c, null, o.t); this.setArea(o.f, 1, (o.t || 0) * 8 + o.c + 1); this.ops.push({ ...o }); continue; }
       if (o.x !== undefined) { this.wipe(o.x); this.ops.push({ ...o }); continue; }
       if (o.r !== undefined && !o.e && o.p.length > 2) { this.whole(o); continue; }
       const q = this.begin({ ...o, p: [] }); for (let i = 0; i < o.p.length; i += 2) this.add(q, o.p[i], o.p[i + 1]); this.finish(q);
@@ -131,9 +167,9 @@ class Sheet {
   }
   /* a saved colouring stroke in one go */
   whole(o) {
-    const q = this.begin({ ...o, p: o.p.slice() }), p = q.p, n = p.length, h = o.w / 2 + 2; let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
+    const q = this.begin({ ...o, p: o.p.slice() }), p = q.p, n = p.length, h = o.w * (o.t ? .85 : .5) + 2; let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
     for (let i = 0; i < n; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); }
-    this.inside(o.r, [a - h, b - h, c + h, d + h], t => { t.strokeStyle = COLORS[o.c]; t.lineWidth = o.w; t.beginPath(); t.moveTo(p[0], p[1]); for (let i = 2; i < n; i += 2) t.quadraticCurveTo(p[i - 2], p[i - 1], (p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2); t.lineTo(p[n - 2], p[n - 1]); t.stroke(); });
+    this.inside(o.r, [a - h, b - h, c + h, d + h], t => { if (o.t) { const v = { ...q, p: [], _k: 0, _n: 0 }; for (let i = 0; i < n / 2; i++) { v.p.push(p[i * 2], p[i * 2 + 1]); brush(t, v, i); } brush(t, v, n / 2 - 1, true); return; } t.strokeStyle = COLORS[o.c]; t.lineWidth = o.w; t.beginPath(); t.moveTo(p[0], p[1]); for (let i = 2; i < n; i += 2) t.quadraticCurveTo(p[i - 2], p[i - 1], (p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2); t.lineTo(p[n - 2], p[n - 1]); t.stroke(); });
     for (let i = 0; i < n; i += 2) { const x = p[i ? i - 2 : 0], y = p[i ? i - 1 : 1]; this.note(q, x, y, p[i], p[i + 1], Math.hypot(p[i] - x, p[i + 1] - y)); }
   }
   redo() { const a = this.ops, was = this.st && this.st.map(s => s.done); this.ops = []; this.reset(); this.play(a); if (was) this.st.forEach((s, i) => { s.done = was[i]; }); }
@@ -173,7 +209,9 @@ class Sheet {
     if (!P._late) P._late = new Set(P.parts.filter(p => p.d && !p.s && !p.on && !P.parts.some(q => q.i > p.i && q.s && q.d && !isLine(q) && p.d.some(c => c.p.some((v, k) => k % 4 === 0 && inPoly(q.d, v))))).map(p => p.i));   // nothing traced lies over these
     const small = p => !!(P._late.has(p.i) && !(p.role === 'sun' && p.no) && !(p.keep && !p.solid) && (p.solid || p.no || isLine(p) || (b => Math.hypot(b[2] - b[0], b[3] - b[1]) < 330)(bounds(p.d))));
     /* a detail in the colours of the part it lies on: lighter stays lighter, darker stays darker */
+    const seen = p => { if (!this.dn) return false; let a = 0, n = 0; for (const c of p.d) c.p.forEach((q, i) => { if (i % 3) return; const v = this.dc[Math.floor(clampG(q[1])) * GN + Math.floor(clampG(q[0]))]; n++; if (v === 2) a++; }); return a > n * .3; };
     const detail = (p, ub, uf) => {
+      if (!p.no && seen(p) && (p.solid || isLine(p))) return;
       const closed = !isLine(p); if (p.solid) { trail(ctx, p.d); ctx.fillStyle = dark ? '#fff' : p.f && lum(p.f) > 60 ? p.f : DARKLINE; ctx.fill(); return; }
       const [pr, pg, pb] = p.f ? rgb(p.f) : [0, 0, 0], own = p.keep || p.no || (!dark && !p.on && pr > 190 && pr - pg > 90 && pb > 90 && pr > pb), lite = p.f && lum(p.f) >= (uf ? lum(uf) : 170), f = p.f && (own ? p.f : lite ? mix(ub, '#ffffff', dark ? .3 : .62) : mix(ub, darker(ub, .8), .3));
       if (closed && f) volume(ctx, p.d, f, p.keep ? p.f2 : 0, !p.keep || p.no);

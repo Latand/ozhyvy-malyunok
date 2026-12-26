@@ -38,11 +38,12 @@ function lost(e) { const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(
 function prune(e) { if (!e.touches) return; const a = [...ptrs.values()].filter(p => p.type !== 'mouse'); a.slice(0, Math.max(0, a.length - e.touches.length)).forEach(p => lost({ pointerId: p.id })); if (e.touches.length === 1 && a.length > 1) a[a.length - 1].alone = true; }
 
 /* the browser threw the pictures away (long time in the background): make them again from the strokes */
-function redraw() { Gallery.pics = {}; Chooser.pic = null; for (const o of [thingCache, stampCache]) for (const k in o) delete o[k]; for (const [p, r] of MASKS.splice(0)) delete p._mk[r]; if (scr === Draw) Draw.resize(); else if (scr !== Gallery && scr !== Chooser) go(scr); }
+function redraw() { Gallery.pics = {}; Chooser.pic = null; for (const o of [thingCache, stampCache, tiles, wets, icons]) for (const k in o) delete o[k]; for (const [p, r] of MASKS.splice(0)) delete p._mk[r]; if (scr === Draw) Draw.resize(); else if (scr !== Gallery && scr !== Chooser) go(scr); }
 
 function start(keep) {
   main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); Box.load(); Box.changed = id => Gallery.forget(id);
   if (keep && keep.sect >= 0) Gallery.sect = keep.sect % SECT.length; go(Gallery); if (keep && keep.draw && PICS[keep.draw]) { Draw.id = keep.draw; go(Draw); }
+  try { const h = decodeURIComponent((self.location && self.location.hash || '').slice(1)); if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); } } catch (e) { /* a strange address opens the gallery */ }      // address#m_zay opens the bunny
   main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);
   main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY); }, { passive: false });
   for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); if (n === 'touchend') Snd.on(); if (n === 'touchstart' || n === 'touchmove') prune(e); }, { passive: false });

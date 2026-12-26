@@ -3,15 +3,15 @@
 const KEY = 'ozhyvy-1:', Box = {
   s: {}, had: new Set(), tries: 0, db: null, dirty: new Set(), busy: false, onload: null,
   pack(r) { return JSON.stringify({ t: r.t, d: r.d ? 1 : 0, q1: r.q1 ? 1 : 0, pt: r.pt || 0, o: r.o.map(Box.po), q: r.q ? r.q.map(Box.po) : 0 }); },
-  po(a) { const b = { ...a }; delete b._n; delete b._l; delete b._k; if (b.p) b.p = b.p.join(' '); return b; },
-  unpack(s) { const r = JSON.parse(s), u = a => a.map(b => (b.p !== undefined ? { ...b, p: b.p === '' ? [] : b.p.split(' ').map(Number) } : b)).filter(b => b && (b.f !== undefined || b.x !== undefined || Array.isArray(b.p))); r.o = u(r.o || []); r.q = r.q ? u(r.q) : null; return r; },
+  po(a) { const b = { ...a }; delete b._n; delete b._l; delete b._k; delete b._q; if (b.p) b.p = b.p.join(' '); return b; },
+  unpack(s) { const r = JSON.parse(s), u = a => a.map(b => (b.p !== undefined ? { ...b, p: b.p === '' ? [] : b.p.split(' ').map(Number) } : b)).filter(b => b && (b.f !== undefined || b.x !== undefined || b.k || Array.isArray(b.p))); r.o = u(r.o || []); r.q = r.q ? u(r.q) : null; return r; },
   load() {
     for (const id in PICS) { try { const s = localStorage.getItem(KEY + id); if (s) { Box.s[id] = Box.unpack(s); Box.had.add(id); } } catch (e) { /* a broken record is a clean sheet */ } }
   },
   get(id) { return Box.s[id] || (Box.s[id] = { o: [], d: 0, q: null, t: 0 }); },
   has(id) { const r = Box.s[id]; return !!r && (r.o.length > 0 || !!r.q); },
   /* the drawing to show: the finished one, or the previous finished one while the new one is not ready */
-  shown(id) { const r = Box.s[id]; if (!r) return null; const pt = r.pt || 1.5; if (r.d || (id[0] === 'r' && r.o.length)) return { o: r.o, d: r.d ? 1 : 0, pt }; if (r.q) return { o: r.q, d: 1, pt }; return r.o.length ? { o: r.o, d: 0, pt } : null; },
+  shown(id) { const r = Box.s[id]; if (!r) return null; const pt = r.pt || 1.5; if (r.d || (modeOf(id) === 'paint' && r.o.length)) return { o: r.o, d: r.d ? 1 : 0, pt }; if (r.q) return { o: r.q, d: 1, pt }; return r.o.length ? { o: r.o, d: 0, pt } : null; },
   save(id) {
     const r = Box.get(id); r.t = Date.now();
     try { localStorage.setItem(KEY + id, Box.pack(r)); } catch (e) { /* full or closed: the drawing still lives until the page closes */ }

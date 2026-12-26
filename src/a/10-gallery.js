@@ -8,7 +8,8 @@ const SECT = [
 ];
 const sectOf = id => SECT.findIndex(s => s.ids.includes(id));
 const PAPER = '#fffdf8', NIGHT = '#120c2b';
-const colW = () => H < 480 ? 124 : W < 600 ? 68 : 100, galW = () => H < 480 ? 124 : W < 600 ? 82 : 108;
+const colB = () => H < 480 ? 124 : W < 600 ? 68 : 100, tall = () => W < 600 && H >= 480,     // tall: the brushes stand in a row under the paper
+  colW = () => colB() + (scr === Draw && Draw.stage === 2 && !tall() ? (H < 480 ? 104 : 76) : 0), galW = () => H < 480 ? 124 : W < 600 ? 82 : 108;
 
 const PALE = '#9d93c4', PALEN = '#b9a9ff';                    // lines of a sheet that is still to be drawn
 /* picture of a sheet, px device pixels wide */
@@ -17,7 +18,7 @@ function sheetPic(id, px, draft) {
   let sh = null; if (d) { sh = new Sheet(id, k, undefined, d.pt); sh.play(d.o); }
   const put = i => c.drawImage(i, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2);
   if (m === 'paint') { if (sh) put(sh.ink); c.drawImage(lineSheet(PICS[id], Math.round(1000 * k)), 0, 0, 1000, 1000); }
-  else { if (!d || !d.d) { const l = lineSheet(PICS[id], Math.round(1000 * k), m === 'dark' ? PALEN : PALE, null, true); c.drawImage(l, 0, 0, 1000, 1000); free(l); } if (d && d.d) { sh.whole1 = true; sh.tints(c, null, 1); } if (sh) put(sh.ink); if (d && d.d) sh.tints(c, null, 2); }
+  else { if (!d || !d.d) { const l = lineSheet(PICS[id], Math.round(1000 * k), m === 'dark' ? PALEN : PALE, null, true); c.drawImage(l, 0, 0, 1000, 1000); free(l); } const own = sh && hasPaint(sh), t = d && d.d && !own; if (own) { put(sh.pc); drawLive(c, liveOf(sh.fx)); } if (t) { sh.whole1 = true; sh.tints(c, null, 1); } if (sh) put(sh.ink); if (t) sh.tints(c, null, 2); }
   drawEyes(c, PICS[id], { glow: m === 'dark' }); if (sh) sh.free(); return cv;
 }
 const Gallery = {

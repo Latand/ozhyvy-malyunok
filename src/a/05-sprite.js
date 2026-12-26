@@ -21,16 +21,21 @@ function sprite(id, k, src, only, edge = 1, have) {
     }
     parts.forEach(p => { if (p.no) return; trail(l, p.d); if (p.solid) { l.fillStyle = DARKLINE; l.fill(); } });
     l.drawImage(lineSheet(pic, Math.round(1000 * k), null, null, false, only), 0, 0, 1000, 1000);
-    if (edge) { c.fillStyle = c.strokeStyle = '#fff'; silhouette(c, parts.map(p => [p.d, isLine(p)]), 40); }
+    if (edge) { c.fillStyle = c.strokeStyle = '#fff'; silhouette(c, parts.map(p => [p.d, isLine(p)]), 40); } if (!only) res.live = liveOf(sh.fx, sh);
     c.drawImage(lay, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2); return done();
   }
   // traced: her tint and her line, and only what is close to the figure
-  let ink = sh.ink; if (only) { const own = new Sheet(id, k, undefined, src.pt); own.play(roleOps(sh, src.o, only)); ink = own.ink; }
+  const painted = hasPaint(sh); let ink = sh.ink; if (only) { const own = new Sheet(id, k, undefined, src.pt, only); own.play(roleOps(sh, src.o, only)); ink = own.ink; }
   const mine = parts.map(p => [sh.hers(p), isLine(p)]);
   l.fillStyle = l.strokeStyle = '#000'; silhouette(l, mine, only ? 170 : 118); l.globalCompositeOperation = 'source-in'; l.drawImage(ink, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2);
   if (edge) { c.fillStyle = c.strokeStyle = mode === 'dark' ? 'rgba(255,255,255,.16)' : '#fff'; silhouette(c, mine, mode === 'dark' ? 70 : 78); }
+  if (painted) {                                   // only what she painted herself, on white paper
+    const v = newCanvas(cv.width, cv.height), z = v.getContext('2d'); unit(z); z.fillStyle = z.strokeStyle = mode === 'dark' ? '#2c2166' : '#ffffff'; mine.forEach(([d, line]) => { if (line) return; trail(z, d); z.fill(); }); z.globalCompositeOperation = 'source-atop'; z.drawImage(sh.pc, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2);
+    c.drawImage(v, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2); free(v); if (only) drawPic(c, pic, 'ready', { only: p => only(p) && p.no && p.role !== 'sun' && !p.on }); c.drawImage(lay, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2); if (!only) res.live = liveOf(sh.fx, sh); if (ink !== sh.ink) free(ink); return done();
+  }
   sh.whole1 = !!src.d; sh.tints(c, only, 1); c.drawImage(lay, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2); sh.tints(c, only, 2); if (ink !== sh.ink) free(ink); return done();
 }
+const hasPaint = sh => !!sh.pc && sh.ops.some(o => o.r !== undefined || o.f !== undefined);
 /* which part each colouring area belongs to */
 function areaParts(pic) {
   if (pic._ap) return pic._ap; const g = regions(pic), out = new Array(g.n + 1), best = new Array(g.n + 1).fill(-1), X = [], Y = [];
@@ -40,7 +45,7 @@ function areaParts(pic) {
   pic._at = X.map((x, r) => [x, Y[r], best[r] * 2]); return pic._ap = out;
 }
 function areaColours(sh) {
-  const n = 125, cv = newCanvas(n, n), c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(sh.ink, PAD * sh.k, PAD * sh.k, 1000 * sh.k, 1000 * sh.k, 0, 0, n, n);
+  const n = 125, cv = newCanvas(n, n), c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(sh.pc || sh.ink, PAD * sh.k, PAD * sh.k, 1000 * sh.k, 1000 * sh.k, 0, 0, n, n);
   const im = c.getImageData(0, 0, n, n).data, S4 = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = sh.lab[(y * 2) * GN + x * 2], i = (y * n + x) * 4; if (im[i + 3] < 200) continue; const s = S4[r] = S4[r] || [0, 0, 0, 0]; s[0] += im[i]; s[1] += im[i + 1]; s[2] += im[i + 2]; s[3]++; }
   return S4.map((s, r) => s && s[3] * 4 > sh.all[r] * .3 ? hex([s[0] / s[3], s[1] / s[3], s[2] / s[3]]) : null);
 }
@@ -48,7 +53,7 @@ function areaColours(sh) {
 function putSprite(ctx, s, x, y, h, o = {}) {
   const k = h / s.h, cx = (s.box.x0 + s.box.x1) / 2;
   ctx.save(); ctx.translate(x, y); ctx.rotate(o.rot || 0); ctx.scale((o.flip || 1) * (o.sx || 1), o.sy || 1); ctx.scale(k, k); ctx.translate(-cx, -s.box.y1); if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
-  ctx.drawImage(s.cv, -PAD, -PAD, s.cv.width / s.k, s.cv.height / s.k);
+  ctx.drawImage(s.cv, -PAD, -PAD, s.cv.width / s.k, s.cv.height / s.k); if (s.live) drawLive(ctx, s.live);
   if (s.eyes.length) drawEyes(ctx, s.pic, { x: (o.lx || 0) * Math.sign(o.flip || 1), y: o.ly || 0, blink: o.blink, glow: s.mode === 'dark' }); ctx.restore();
 }
 /* her drawing if there is enough of it to come alive, otherwise null = the ready one. Missing parts are filled in from the ready one */
@@ -60,7 +65,7 @@ const herOnes = not => Object.keys(Box.s).filter(id => id !== not && PICS[id] &&
 function roleOps(sh, ops, only) {
   const st = sh.st.map(s => ({ pts: s.runs.flatMap(r => r.p.filter((q, i) => i % 2 === 0)), yes: s.parts.some(i => only(sh.pic.parts[i])) })), out = [];
   for (const o of ops) {
-    if (o.e || !o.p) { out.push(o); continue; } const n = o.p.length / 2, own = [];
+    if (o.r !== undefined || o.f !== undefined || o.x !== undefined || o.z) continue; if (o.e || !o.p || o.m) { out.push(o); continue; } const n = o.p.length / 2, own = [];
     for (let i = 0; i < n; i++) { let m = 1e9, b = false; for (let k = 0; k < st.length; k++) { const s = st[k]; for (const q of s.pts) { const d = ((q[0] - o.p[i * 2]) ** 2 + (q[1] - o.p[i * 2 + 1]) ** 2) * (k === o.s ? .1 : 1); if (d < m) { m = d; b = s.yes; } } } own.push(b); }
     const runs = []; for (let i = 0; i < n; i++) { const r = runs[runs.length - 1], l = i ? Math.hypot(o.p[i * 2] - o.p[i * 2 - 2], o.p[i * 2 + 1] - o.p[i * 2 - 1]) : 0; if (r && r.v === own[i]) { r.b = i; r.l += l; } else runs.push({ v: own[i], a: i, b: i, l: 0 }); }
     while (runs.length > 1) { let j = 0; runs.forEach((r, i) => { if (r.l < runs[j].l) j = i; }); if (runs[j].l >= 70) break; const t = runs[j - 1] && (!runs[j + 1] || runs[j - 1].l > runs[j + 1].l) ? j - 1 : j + 1; runs[t].a = Math.min(runs[t].a, runs[j].a); runs[t].b = Math.max(runs[t].b, runs[j].b); runs[t].l += runs[j].l; runs.splice(j, 1); for (let i = runs.length - 1; i > 0; i--) if (runs[i].v === runs[i - 1].v) { runs[i - 1].b = runs[i].b; runs[i - 1].l += runs[i].l; runs.splice(i, 1); } }

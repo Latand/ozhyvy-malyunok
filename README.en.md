@@ -7,7 +7,8 @@
 <p align="center">
 <img src="docs/galereya.webp" alt="The gallery with some finished drawings" width="400">
 <img src="docs/temnyi-ekran.webp" alt="A furry creature drawn with stars and snowflakes on a dark sheet" width="400">
-<img src="docs/malyuyemo-po-konturu.webp" alt="Tracing the bunny along its outline" width="400">
+<img src="docs/penzli.webp" alt="A unicorn painted with fur, glitter, rainbow and knitting brushes" width="400">
+<img src="docs/malyuyemo-po-konturu.webp" alt="The bunny is traced, the small lines are next" width="400">
 <img src="docs/horyzont.webp" alt="The horizon with a field, a windmill and a setting sun" width="400">
 </p>
 
@@ -18,6 +19,8 @@
 - **Monsters.** 8 friendly ones.
 - **Colouring pages.** 12 black and white pictures; paint stays inside the lines.
 - **Dark sheet.** 9 pictures drawn with trails of stars, hearts and snowflakes.
+
+Every picture can be traced completely, small lines included, and then painted by hand with 12 brushes: marker, watercolour, chalk, fur, glitter, rainbow, stars, bubbles, neon, spray, flowers and knitting. Glitter twinkles and bubbles rise.
 
 The pencil means "I draw it myself", the joystick means "play with a ready-coloured one". Finished drawings run, fly, collect treats and look out of the windows of the house.
 
