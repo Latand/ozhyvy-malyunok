@@ -32,6 +32,6 @@ const Snd = (() => {
     knock() { tone(180, 0, .07, 'square', .12, 120); tone(180, .13, .07, 'square', .12, 120); },
     splash() { for (let i = 0; i < 5; i++) tone(900 - i * 120, i * .03, .09, 'sine', .14, 300); },
     toot() { tone(196, 0, .5, 'sawtooth', .1); tone(247, 0, .5, 'sawtooth', .08); },
-    star: i => bell(12 + NOTE[i % 8], 0, .16), rub: () => { const n = self.performance.now(); if (n - last < 90) return; last = n; tone(150, 0, .05, 'triangle', .1, 110); },
+    star(i) { const n = self.performance.now(); if (n - last < 70) return; last = n; bell(12 + NOTE[i % 8], 0, .16); }, rub: () => { const n = self.performance.now(); if (n - last < 90) return; last = n; tone(150, 0, .05, 'triangle', .1, 110); },
   };
 })();

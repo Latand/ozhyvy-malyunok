@@ -13,7 +13,7 @@ const Tempo = {
     Box.save = () => {}; for (let k = 0; k < 300; k++) { D.pick(k % 8); D.br = k % D.bs.length; for (const _ of this.stroke(short(k, 41, 60), M())) if (k % 3 === 0) break; if (D.act) D.lift(D.act); if (k % 6 === 0) yield null; } Box.save = save; D.changed = true; D.keep(); yield* rest(90, M());
     let m = M(); yield* rest(60, m); this.add('waiting, ' + D.sh.ops.length + ' strokes', m);
     m = M(); const t0 = performance.now(); let n = 0; for (let k = 0; k < 40; k++) { D.pick(k % 8); D.br = (k * 5) % D.bs.length; for (const _ of this.stroke(short(k * 3 + 1, 33, 45), m)) { n++; yield m; } for (let j = 0; j < 6; j++) { n++; yield m; } } const all = performance.now() - t0, big = m.gap.filter(v => v > 34).length;
-    this.add('40 quick strokes', m); const av = a => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1); this.out.push(`  down ${av(m.dn)} worst ${Math.max(...m.dn).toFixed(0)}, up ${av(m.up)} worst ${Math.max(...m.up).toFixed(0)}, ${n} pictures in ${(all / 1000).toFixed(1)} s, ${big} of them late, saved ${Math.round((localStorage.getItem('ozhyvy-1:' + D.id) || '').length / 1024)} KB`);
+    this.add('40 quick strokes', m); const av = a => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1); this.out.push(`  down ${av(m.dn)} worst ${Math.max(...m.dn).toFixed(0)}, up ${av(m.up)} worst ${Math.max(...m.up).toFixed(0)}, ${n} pictures in ${(all / 1000).toFixed(1)} s, ${big} of them late, saved ${Math.round(Box.pack(Box.get(D.id)).length / 1024)} KB`);
     for (const k of keys) localStorage.removeItem(k); this.force = 0;
   },
   start() { this.on = true; this.plan = (this.many ? this.crowd() : this.steps()); this.frame = this.frame.bind(this); setTimeout(() => self.requestAnimationFrame(this.frame), 1500); },

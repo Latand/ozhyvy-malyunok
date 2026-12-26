@@ -36,7 +36,7 @@ class Sheet {
   }
   unit(c) { c.setTransform(this.k, 0, 0, this.k, -this.box.x * this.k, -this.box.y * this.k); c.lineCap = c.lineJoin = 'round'; }
   reset() {
-    this.qu = null; this.forget();
+    this.qu = null; this.forget(); this.touch(0, 0, this.ink.width, this.ink.height);
     this.c.save(); this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.clearRect(0, 0, this.ink.width, this.ink.height); this.c.restore();
     free(this.pc, this.dl); this.pc = this.dl = this.fx = this.pg = null; this.dn = this.dg = 0;
     if (this.mode === 'paint') this.areas(this.pic);

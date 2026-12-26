@@ -1,21 +1,64 @@
 /* What she has drawn. One record per picture: {o: strokes, d: finished, q: strokes of the previous finished drawing, t: time}.
-   Kept in this browser at once, and in the owner's private data on the account when that is available. */
-const KEY = 'ozhyvy-1:', Box = {
-  s: {}, had: new Set(), tries: 0, db: null, dirty: new Set(), busy: false, onload: null,
-  pack(r) { return JSON.stringify({ t: r.t, d: r.d ? 1 : 0, q1: r.q1 ? 1 : 0, pt: r.pt || 0, o: r.o.map(Box.po), q: r.q ? r.q.map(Box.po) : 0 }); },
-  po(a) { const b = { ...a }; delete b._n; delete b._l; delete b._k; delete b._q; if (b.p) b.p = b.p.join(' '); return b; },
-  unpack(s) { const r = JSON.parse(s), u = a => a.map(b => (b.p !== undefined ? { ...b, p: b.p === '' ? [] : b.p.split(' ').map(Number) } : b)).filter(b => b && (b.f !== undefined || b.x !== undefined || b.k || Array.isArray(b.p))); r.o = u(r.o || []); r.q = r.q ? u(r.q) : null; return r; },
+   Kept in this browser: in its database (IndexedDB), which has room for hundreds of full pictures. Where there is none, and for the last strokes when
+   the page closes, in localStorage. The owner's private data on the account gets a copy when that is available.
+   KEY1 is where earlier versions of the game kept the drawings: they are read, and go only when there is no room and the database has confirmed its copy. */
+const KEY1 = 'ozhyvy-1:', KEY = 'ozhyvy-2:', Box = {
+  s: {}, had: new Set(), tries: 0, db: null, dirty: new Set(), busy: false, onload: null, wait: new Set(), safe: {}, idb: null,
+  /* a stroke as text. It never changes once it is finished, so the text is made once; the points go as small steps, one sign for each number */
+  op(a) {
+    if (a._s && a._sn === (a.p ? a.p.length : 0) && a._c === a.c) return a._s; const b = {}; for (const k in a) if (k[0] !== '_' && k !== 'p') b[k] = a[k];
+    if (a.p) { let v = '', x = 0, y = 0; const put = d => { if (d >= -44 && d <= 44) { const c = d + 79; v += String.fromCharCode(c === 92 ? 124 : c); } else v += '!' + d.toString(36) + ';'; }; for (let i = 0; i < a.p.length; i += 2) { put(a.p[i] - x); put(a.p[i + 1] - y); x = a.p[i]; y = a.p[i + 1]; } b.v = v; }
+    const s = JSON.stringify(b); if (!(scr === Draw && Draw.act && Draw.act.ink === a)) { a._s = s; a._sn = a.p ? a.p.length : 0; a._c = a.c; } return s;
+  },
+  points(v) { const p = []; let x = 0, y = 0, n = 0, i = 0; while (i < v.length) { let d; if (v[i] === '!') { const e = v.indexOf(';', i); d = parseInt(v.slice(i + 1, e), 36); i = e + 1; } else { const c = v.charCodeAt(i++); d = (c === 124 ? 92 : c) - 79; } if (n++ & 1) p.push(y += d); else p.push(x += d); } return p; },
+  pack(r) { return `{"t":${r.t || 0},"d":${r.d ? 1 : 0},"q1":${r.q1 ? 1 : 0},"pt":${r.pt || 0},"o":[${r.o.map(Box.op).join()}],"q":${r.q ? '[' + r.q.map(Box.op).join() + ']' : 0}}`; },
+  unpack(s) {
+    const r = JSON.parse(s), one = b => { if (b && typeof b.v === 'string') { b.p = Box.points(b.v); delete b.v; } else if (b && typeof b.p === 'string') b.p = b.p === '' ? [] : b.p.split(' ').map(Number); return b; }, u = a => a.map(one).filter(b => b && (b.f !== undefined || b.x !== undefined || b.k || Array.isArray(b.p)));
+    r.o = u(r.o || []); r.q = r.q ? u(r.q) : null; return r;
+  },
   load() {
-    for (const id in PICS) { try { const s = localStorage.getItem(KEY + id); if (s) { Box.s[id] = Box.unpack(s); Box.had.add(id); } } catch (e) { /* a broken record is a clean sheet */ } }
+    for (const id in PICS) for (const k of [KEY1, KEY]) { try { const s = localStorage.getItem(k + id); if (!s) continue; const v = Box.unpack(s); if (!Box.s[id] || v.t >= Box.s[id].t) { Box.s[id] = v; Box.had.add(id); } } catch (e) { /* a broken record is a clean sheet */ } }
+    Box.open();
+  },
+  /* the browser's database. What it holds is newer than localStorage unless the page was closed in the middle of a stroke */
+  open() {
+    try {
+      const q = self.indexedDB.open('ozhyvy', 1); q.onupgradeneeded = () => q.result.createObjectStore('pic', { keyPath: 'id' }); q.onerror = () => {}; q.onblocked = () => {};
+      q.onsuccess = () => {
+        const b = q.result; b.onversionchange = () => { b.close(); Box.idb = null; }; const g = b.transaction('pic').objectStore('pic').getAll(); g.onerror = () => {};
+        g.onsuccess = () => {
+          for (const v of g.result) { if (!PICS[v.id]) continue; try { const mine = Box.s[v.id]; if (mine && mine.t >= v.t) { if (mine.t === v.t) Box.safe[v.id] = v.t; continue; } Box.take(v.id, Box.unpack(v.v)); Box.safe[v.id] = v.t; } catch (e) { /* a broken record */ } }
+          Box.idb = b; for (const id in Box.s) if (Box.s[id].t && Box.safe[id] !== Box.s[id].t) Box.wait.add(id); if (Box.wait.size) Box.later(1500);
+        };
+      };
+    } catch (e) { /* localStorage it is */ }
+  },
+  /* a newer record from the database */
+  take(id, r) {
+    const live = scr === Draw && Draw.id === id && Draw.sh, c = Box.s[id]; if (live && (Draw.act || Draw.past.length)) { if (!c.q) c.q = r.d ? r.o : r.q; return; }        // she is drawing already: hers stays, the older one is kept behind it
+    Box.s[id] = r; Box.had.add(id); if (live) { Draw.sh.ops = r.o; Draw.rec = r; Draw.changed = false; Draw.sh.free(); Draw.sh = null; Draw.enter(); } if (scr === Chooser) Chooser.pic = null; if (Box.changed) Box.changed(id);
   },
   get(id) { return Box.s[id] || (Box.s[id] = { o: [], d: 0, q: null, t: 0 }); },
   has(id) { const r = Box.s[id]; return !!r && (r.o.length > 0 || !!r.q); },
   /* the drawing to show: the finished one, or the previous finished one while the new one is not ready */
   shown(id) { const r = Box.s[id]; if (!r) return null; const pt = r.pt || 1.5; if (r.d || (modeOf(id) === 'paint' && r.o.length)) return { o: r.o, d: r.d ? 1 : 0, pt }; if (r.q) return { o: r.q, d: 1, pt }; return r.o.length ? { o: r.o, d: 0, pt } : null; },
-  save(id) {
-    const r = Box.get(id); r.t = Date.now();
-    try { localStorage.setItem(KEY + id, Box.pack(r)); } catch (e) { /* full or closed: the drawing still lives until the page closes */ }
-    Box.dirty.add(id); clearTimeout(Box.tm); Box.tm = setTimeout(Box.push, 2500);
+  save(id) { const r = Box.get(id); r.t = Math.max(Date.now(), (r.t || 0) + 1); Box.wait.add(id); Box.dirty.add(id); Box.later(900); clearTimeout(Box.tm); Box.tm = setTimeout(Box.push, 2500); },
+  /* writing waits for a pause between the strokes, but not longer than six seconds */
+  later(ms) { const n = Date.now(); if (!Box.since) Box.since = n; clearTimeout(Box.tl); Box.tl = setTimeout(() => { if (scr === Draw && Draw.act && Date.now() - Box.since < 6000) Box.later(300); else Box.flush(); }, Math.max(0, Math.min(ms, Box.since + 6000 - n))); },
+  /* last: the page may be closing, and only localStorage is sure to be written in time */
+  flush(last) {
+    clearTimeout(Box.tl); Box.since = 0; const ids = [...Box.wait]; if (!ids.length) return; Box.wait.clear();
+    for (const id of ids) { const t = Box.s[id].t, v = Box.pack(Box.s[id]); if (last || !Box.idb) Box.here(id, v); if (Box.idb) Box.there(id, v, t); }
+  },
+  there(id, v, t) {
+    const fail = () => { if (!Box.here(id, v)) { Box.wait.add(id); Box.later(5000); } };
+    try { const x = Box.idb.transaction('pic', 'readwrite'); x.objectStore('pic').put({ id, v, t }); x.oncomplete = () => { Box.safe[id] = t; try { const s = localStorage.getItem(KEY + id); if (s && +(/^\{"t":(\d+)/.exec(s) || [0, 0])[1] <= t) localStorage.removeItem(KEY + id); } catch (e) { /* it can stay */ } }; x.onabort = x.onerror = fail; } catch (e) { fail(); }
+  },
+  /* into localStorage. If it is full, the old copies go of the pictures that the database is known to hold as they are now */
+  here(id, v) {
+    const put = () => { try { localStorage.setItem(KEY + id, v); return true; } catch (e) { return false; } }; if (put()) return true;
+    for (const k in Box.safe) if (Box.s[k] && Box.safe[k] >= Box.s[k].t && k !== id) { try { localStorage.removeItem(KEY1 + k); localStorage.removeItem(KEY + k); } catch (e) { return false; } if (put()) return true; }
+    try { if (localStorage.getItem(KEY1 + id)) { const old = localStorage.getItem(KEY1 + id); localStorage.removeItem(KEY1 + id); if (put()) return true; localStorage.setItem(KEY1 + id, old); } } catch (e) { /* nothing more to do */ } return false;
   },
   async push() {
     if (!Box.db || Box.busy) return; Box.busy = true; let bad = 0;
@@ -25,7 +68,7 @@ const KEY = 'ozhyvy-1:', Box = {
   /* a cloud document holds 256 KB at most: first without the old drawing, then with fewer points */
   fit(r) {
     let s = Box.pack(r); if (s.length > 230000) s = Box.pack({ ...r, q: null });
-    for (let n = 2; s.length > 230000 && n < 12; n++) s = Box.pack({ ...r, q: null, o: r.o.map(o => o.p ? { ...o, p: o.p.filter((v, i) => (i >> 1) % n === 0 || i >= o.p.length - 2) } : o) });
+    for (let n = 2; s.length > 230000 && n < 12; n++) s = Box.pack({ ...r, q: null, o: r.o.map(o => o.p ? { ...o, _s: 0, p: o.p.filter((v, i) => (i >> 1) % n === 0 || i >= o.p.length - 2) } : o) });
     return s;
   },
   /* the cloud's drawing meets what she has made here before the answer came */
@@ -47,7 +90,7 @@ const KEY = 'ozhyvy-1:', Box = {
       for (const d of snap.docs) {
         const v = d.data(), id = d.id; if (!PICS[id] || !v || typeof v.v !== 'string') continue;
         const mine = Box.s[id]; if (mine && mine.t >= v.t && Box.had.has(id)) continue; if (Box.had.has(id) && scr === Draw && Draw.id === id) continue;
-        try { Box.merge(id, Box.unpack(v.v)); Box.had.add(id); if (Box.changed) Box.changed(id); } catch (e) { continue; } try { localStorage.setItem(KEY + id, Box.pack(Box.s[id])); } catch (e) { /* memory and the cloud are enough */ }
+        try { Box.merge(id, Box.unpack(v.v)); Box.had.add(id); if (Box.changed) Box.changed(id); } catch (e) { continue; } Box.wait.add(id); Box.later(900);
       }
       const there = {}; snap.docs.forEach(d => { const v = d.data(); there[d.id] = v ? v.t : 0; });
       for (const id in Box.s) if (Box.s[id].t > (there[id] || 0)) Box.dirty.add(id);

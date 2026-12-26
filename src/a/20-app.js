@@ -5,24 +5,27 @@ function go(s, keep) {
   free(still); still = null; if (!keep && scr) try { const s0 = newCanvas(main.width, main.height); s0.getContext('2d').drawImage(main, 0, 0); still = s0; stillT = T; } catch (e) { /* no fade */ }
   try { if (scr && scr.leave) scr.leave(); } catch (e) { console.error(e); } scr = s; Fx.a = []; pressed = ''; for (const p of ptrs.values()) p.dead = 1; s.btns = []; s.enter();
 }
-/* if drawing stays slow, the sheet gets a little coarser: 2, 1.5, 1.2 points of the screen */
-const Pace = { cap: 2, n: 0, s: 0, ms: 0, see(ms) { const d = ms - this.ms; this.ms = ms; if (scr !== Draw || document.hidden) { this.n = this.s = 0; return; } if (Draw.act && d < 400) { this.n++; this.s += d; } if (this.n > 150) { const av = this.s / this.n; if (av < 26 || DPR < 1.25) this.n = this.s = 0; else if (!ptrs.size && T - Draw.touched > 1.5) { this.cap = DPR > 1.5 ? 1.5 : 1.2; this.n = this.s = 0; fit(); } } } };
+/* whole pictures that take long: fewer of them while nothing happens, and if that lasts, a slightly coarser screen (the drawing itself stays as fine as it was) */
+const Pace = { cap: 2, n: 0, s: 0, cost: 0, full: false, at: 0,
+  see(ms) { const d = ms - this.at; if (this.full && d < 400 && !document.hidden) { this.cost += (d - this.cost) * .2; this.n++; this.s += d; if (this.n >= 40) { if (this.s / this.n > 42 && DPR > 1) this.less(); this.n = this.s = 0; } } this.full = false; },
+  less() { this.cap = DPR > 1.5 ? 1.5 : DPR > 1.25 ? 1.25 : 1; DPR = this.cap; main.width = Math.round(W * DPR); main.height = Math.round(H * DPR); this.cost = 0; },
+  wait(ms) { return ms - this.at < Math.max(28, this.cost > 24 ? this.cost * 4 : 0); } };
 function fit() {
   const w = Math.max(280, self.innerWidth), h = Math.max(240, self.innerHeight), d = Tempo.force || Math.min(Pace.cap, self.devicePixelRatio || 1); if (w === W && h === H && d === DPR) return; W = w; H = h; DPR = d; main.width = Math.round(W * DPR); main.height = Math.round(H * DPR); main.style.width = W + 'px'; main.style.height = H + 'px';
   free(...Object.values(Gallery.pics)); Gallery.pics = {}; for (const k in thingCache) delete thingCache[k]; if (scr && scr.resize) scr.resize(); if (scr === Chooser) Chooser.pic = null;
 }
 function frame(ms) {
-  const t = ms / 1000, dt = Math.min(.05, Math.max(0, t - prevT)); prevT = t; T += dt; const t0 = Tempo.on ? performance.now() : 0; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; scr.draw(ctx, dt); if (Tempo.on) Tempo.cost = performance.now() - t0;
+  const t = ms / 1000, dt = Math.min(scr === Draw ? .25 : .05, Math.max(0, t - prevT)); prevT = t; T += dt; const t0 = Tempo.on ? performance.now() : 0; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalAlpha = 1; scr.draw(ctx, dt); if (Tempo.on) Tempo.cost = performance.now() - t0;
   if (still) { const a = 1 - (T - stillT) / .26; if (a <= 0) { free(still); still = null; } else { ctx.save(); ctx.globalAlpha = a; ctx.drawImage(still, 0, 0, W, H); ctx.restore(); } }
 }
 let bad = 0, seen = 0;
 function loop(ms) {
   if (ms - seen > 400) { seen = ms; if (self.innerWidth !== W || self.innerHeight !== H) { if (loop.w === self.innerWidth && loop.h === self.innerHeight) fit(); loop.w = self.innerWidth; loop.h = self.innerHeight; } }   // a frame that changes size without saying so
-  if (scr === Draw && !ptrs.size && !Tempo.on && !Fx.a.length && !still && Draw.calm() && (loop.odd = !loop.odd)) { self.requestAnimationFrame(loop); return; }
-  Pace.see(ms); try { frame(ms); bad = 0; if (!self.ozOn) { self.ozOn = 1; const m = document.getElementById('msg'); if (m && m.remove) m.remove(); } } catch (e) { if (++bad === 6 && self.ozFail) { self.ozOn = 0; const m = document.createElement('div'); m.id = 'msg'; if (document.body && !document.getElementById('msg')) document.body.appendChild(m); self.ozFail(e); } console.error(e); main.width = main.width; if (scr !== Gallery) { try { go(Gallery); } catch (q) { scr = Gallery; Gallery.enter(); } } } self.requestAnimationFrame(loop); }
+  Pace.see(ms); if (scr === Draw && !ptrs.size && !Fx.a.length && !still && Draw.calm() && Pace.wait(ms)) { self.requestAnimationFrame(loop); return; }
+  try { frame(ms); bad = 0; Pace.full = !(scr === Draw && Draw.part); if (Pace.full) Pace.at = ms; if (!self.ozOn) { self.ozOn = 1; const m = document.getElementById('msg'); if (m && m.remove) m.remove(); } } catch (e) { if (++bad === 6 && self.ozFail) { self.ozOn = 0; const m = document.createElement('div'); m.id = 'msg'; if (document.body && !document.getElementById('msg')) document.body.appendChild(m); self.ozFail(e); } console.error(e); main.width = main.width; if (scr !== Gallery) { try { go(Gallery); } catch (q) { scr = Gallery; Gallery.enter(); } } } self.requestAnimationFrame(loop); }
 
 /* --- fingers --- */
-const pos = e => { const r = main.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+const pos = (e, r) => { r = r && r.width ? r : main.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 function down(e) {
   if (e.button) return; e.preventDefault(); Snd.on(); const q = pos(e), p = { id: e.pointerId, x: q.x, y: q.y, x0: q.x, y0: q.y, t: T, type: e.pointerType, alone: ptrs.size === 0 };
   try { main.setPointerCapture(e.pointerId); } catch (z) { /* fine without */ } if (!p.alone) for (const o of ptrs.values()) o.alone = false; ptrs.set(e.pointerId, p);
@@ -32,7 +35,7 @@ function down(e) {
 }
 function move(e) {
   const p = ptrs.get(e.pointerId); if (!p) return; e.preventDefault(); const q = pos(e); p.x = q.x; p.y = q.y; if (Math.hypot(q.x - p.x0, q.y - p.y0) > 10) p.far = 1; if (p.dead) return; if (p.btn) { if (Math.hypot(p.btn.x - q.x, p.btn.y - q.y) > p.btn.r * 1.5) { p.btn = null; p.dead = 1; pressed = ''; } return; }
-  const more = e.getCoalescedEvents ? e.getCoalescedEvents() : []; scr.move(p, more.length > 1 ? more.map(pos) : null);
+  const more = e.getCoalescedEvents ? e.getCoalescedEvents() : []; scr.move(p, more.length > 1 ? (r => more.map(v => pos(v, r)))(main.getBoundingClientRect()) : null);
 }
 function up(e) { const p = ptrs.get(e.pointerId); if (!p) return; e.preventDefault(); Snd.on(); ptrs.delete(e.pointerId); if (p.dead) return; if (p.btn) { pressed = ''; if (p.alone && T - p.t < 1.5) p.btn.tap(); return; } const q = pos(e); p.x = q.x; p.y = q.y; scr.up(p); }
 function lost(e) { const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(e.pointerId); pressed = ''; if (!p.dead && !p.btn) scr.cancel(p); }
@@ -51,6 +54,6 @@ function start(keep) {
   main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY); }, { passive: false });
   for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); if (n === 'touchend') Snd.on(); if (n === 'touchstart' || n === 'touchmove') prune(e); }, { passive: false });
   self.addEventListener('keydown', e => { if (scr !== Draw || !(e.ctrlKey || e.metaKey)) return; const k = (e.key || '').toLowerCase(), z = k === 'z' || k === 'я'; if (z && !e.shiftKey) { e.preventDefault(); Draw.undo(); } else if ((z && e.shiftKey) || k === 'y' || k === 'н') { e.preventDefault(); Draw.redo(); } });
-  let f1, f2; self.addEventListener('resize', () => { clearTimeout(f1); clearTimeout(f2); f1 = setTimeout(fit, 120); f2 = setTimeout(fit, 600); }); main.addEventListener('contextrestored', redraw); document.addEventListener('visibilitychange', () => { if (document.hidden) { for (const id of [...ptrs.keys()]) lost({ pointerId: id }); if (scr === Draw) Draw.keep(); Box.push(); Snd.close(); } }); self.addEventListener('pagehide', () => { if (scr === Draw) { if (Draw.act) Draw.lift(Draw.act); Draw.keep(); } Box.push(); });
+  let f1, f2; self.addEventListener('resize', () => { clearTimeout(f1); clearTimeout(f2); f1 = setTimeout(fit, 120); f2 = setTimeout(fit, 600); }); main.addEventListener('contextrestored', redraw); document.addEventListener('visibilitychange', () => { if (document.hidden) { for (const id of [...ptrs.keys()]) lost({ pointerId: id }); if (scr === Draw) Draw.keep(); Box.flush(true); Box.push(); Snd.close(); } }); self.addEventListener('pagehide', () => { if (scr === Draw) { if (Draw.act) Draw.lift(Draw.act); Draw.keep(); } Box.flush(true); Box.push(); });
   self.requestAnimationFrame(loop); Box.cloud();
 }
