@@ -1,0 +1,31 @@
+<h1 align="center">Ozhyvy malyunok (Bring the drawing to life)</h1>
+
+<p align="center">A drawing game for young children, in Ukrainian: trace the outline and the drawing comes alive.</p>
+
+<p align="center"><a href="https://latand.github.io/ozhyvy-malyunok/"><b>▶ Play in the browser</b></a> · <a href="README.md">Українська</a> · <b>English</b></p>
+
+<p align="center">
+<img src="docs/galereya.webp" alt="The gallery with some finished drawings" width="400">
+<img src="docs/temnyi-ekran.webp" alt="A monster drawn with stars and snowflakes on a dark sheet" width="400">
+</p>
+
+## What is inside
+
+- **Drawings.** 12 pictures to trace with a finger, from a kitten and a house to a horizon with the sea and one with a field.
+- **Monsters.** 8 friendly ones.
+- **Colouring pages.** 12 black and white pictures; paint stays inside the lines.
+- **Dark sheet.** 9 pictures drawn with trails of stars, hearts and snowflakes.
+
+The pencil means "I draw it myself", the joystick means "play with a ready-coloured one". Finished drawings run, fly, collect treats and look out of the windows of the house.
+
+## Saving and privacy
+
+Drawings stay in this browser on this device and are not sent anywhere. There are no ads, accounts or purchases.
+
+## Running it
+
+One page with no outside requests. Open `index.html` in a browser on a computer, or put the folder on any web host.
+
+## Credits
+
+The Shantell Sans typeface is under the SIL OFL 1.1, see [licenses](licenses/Shantell-Sans-OFL.txt). All the pictures were made for this game.
