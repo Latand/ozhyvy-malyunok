@@ -42,11 +42,12 @@ const KEY1 = 'ozhyvy-1:', KEY = 'ozhyvy-2:', Box = {
   has(id) { const r = Box.s[id]; return !!r && (r.o.length > 0 || !!r.q); },
   /* the drawing to show: the finished one, or the previous finished one while the new one is not ready */
   shown(id) { const r = Box.s[id]; if (!r) return null; const pt = r.pt || 1.5; if (r.d || (modeOf(id) === 'paint' && r.o.length)) return { o: r.o, d: r.d ? 1 : 0, pt }; if (r.q) return { o: r.q, d: 1, pt }; return r.o.length ? { o: r.o, d: 0, pt } : null; },
-  save(id) { const r = Box.get(id); r.t = Math.max(Date.now(), (r.t || 0) + 1); Box.wait.add(id); Box.dirty.add(id); Box.later(900); clearTimeout(Box.tm); Box.tm = setTimeout(Box.push, 2500); },
+  save(id) { if (Box.off) return; const r = Box.get(id); r.t = Math.max(Date.now(), (r.t || 0) + 1); Box.wait.add(id); Box.dirty.add(id); Box.later(900); clearTimeout(Box.tm); Box.tm = setTimeout(Box.push, 2500); },
   /* writing waits for a pause between the strokes, but not longer than six seconds */
   later(ms) { const n = Date.now(); if (!Box.since) Box.since = n; clearTimeout(Box.tl); Box.tl = setTimeout(() => { if (scr === Draw && Draw.act && Date.now() - Box.since < 6000) Box.later(300); else Box.flush(); }, Math.max(0, Math.min(ms, Box.since + 6000 - n))); },
   /* last: the page may be closing, and only localStorage is sure to be written in time */
   flush(last) {
+    if (Box.off) return;
     clearTimeout(Box.tl); Box.since = 0; const ids = [...Box.wait]; if (!ids.length) return; Box.wait.clear();
     for (const id of ids) { const t = Box.s[id].t, v = Box.pack(Box.s[id]); if (last || !Box.idb) Box.here(id, v); if (Box.idb) Box.there(id, v, t); }
   },
