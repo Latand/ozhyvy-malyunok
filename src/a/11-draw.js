@@ -6,7 +6,7 @@ const Draw = {
   enter() {
     const id = this.id, r = Box.get(id); this.mode = modeOf(id);
     this.cheerAt = 0; this.stage = this.mode === 'paint' || r.o.some(o => o.k) ? 2 : 0; this.lv = []; this.lvAt = 0; this.hinted = 0;     // stage 0: the outline, 1: the small lines, 2: colouring
-    this.rec = r; this.past = []; this.next2 = []; this.pan = null; this.sel = null; this.rub = false; this.act = null; this.fin = 0; this.jobs = []; this.shown = r.o.length ? -9 : 0; this.touched = T; this.showed = 0; this.t0 = T; this.lastLift = -9; this.cur = 0; this.look = { x: 0, y: .2 }; this.blinkAt = T + 2; this.sh = null; this.hopAt = 0; this.pend = 0; this.lay();
+    this.rec = r; this.past = []; this.next2 = []; this.pan = null; this.sel = null; this.rub = false; this.act = null; this.fin = 0; this.jobs = []; this.late = null; this.unbase(); this.shown = r.o.length ? -9 : 0; this.touched = T; this.showed = 0; this.t0 = T; this.lastLift = -9; this.cur = 0; this.look = { x: 0, y: .2 }; this.blinkAt = T + 2; this.sh = null; this.hopAt = 0; this.pend = 0; this.lay();
     if (this.sh.st && (r.d || this.sh.st.every(s => s.done))) { this.end(true); if (this.sh.pg) this.stage = 2; }
   },
   st() { return this.stage === 2 ? null : this.sh.st; },
@@ -15,16 +15,16 @@ const Draw = {
     if (this.act) this.lift(this.act); this.jobs.forEach(j => j(1)); this.jobs = []; Snd.pop(9); this.step(); this.sh.mark(true); this.stage = 2; this.changed = true; this.rub = false; if (this.sel === null) this.sel = 6; this.lay(); this.t0 = T; this.touched = T; this.keep();
   },
   /* a clean sheet; the old drawing stays in the gallery until the new one is there */
-  fresh() { const r = this.rec; if (this.act) this.lift(this.act); if (!this.sh.ops.length && r.q) { r.o = r.q; r.q = null; r.d = r.q1 ? 1 : 0; this.sh.ops = r.o; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); this.enter(); return; } r.q1 = r.d; this.jobs = []; this.shelve(); r.q = this.sh.ops; r.o = []; r.d = 0; r.pt = 0; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); const s = this.sel; this.enter(); if (this.mode === 'paint') { this.sel = s; this.shown = T; } },
-  leave() { this.past = []; this.next2 = []; if (this.act) this.lift(this.act); this.jobs.forEach(j => j(1)); this.jobs = []; this.settle(true); this.keep(); Box.flush(); Gallery.forget(this.id); this.shelve(); this.sh.free(); free(this.top, this.pale, this.bold); this.pale = this.bold = this.sh = this.top = null; },
+  fresh() { const r = this.rec; if (this.act) this.lift(this.act); if (!this.sh.ops.length && r.q) { r.o = r.q; r.q = null; r.d = r.q1 ? 1 : 0; this.sh.ops = r.o; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); this.enter(); return; } r.q1 = r.d; this.jobs.forEach(j => j(1)); this.jobs = []; this.shelve(); r.q = this.sh.ops; r.o = []; r.d = 0; r.pt = 0; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); const s = this.sel; this.enter(); if (this.mode === 'paint') { this.sel = s; this.shown = T; } },
+  leave() { this.past = []; this.next2 = []; if (this.act) this.lift(this.act); this.jobs.forEach(j => j(1)); this.jobs = []; this.settle(true); this.keep(); Box.flush(); Gallery.forget(this.id); this.shelve(); this.unbase(); this.sh.free(); free(this.top, this.pale, this.bold, this.way, this.colP, this.rims); this.pale = this.bold = this.sh = this.top = this.way = this.colP = this.rims = null; },
   /* the painted layers go into a view, so that nothing has to be painted again */
-  shelve() { const g = this.sh; if (this.nx) { this.nx.free(); this.nx = null; return; } if (g && !g.todo && g.ink) Views.keep(this.id, g); },
+  shelve() { const g = this.sh; if (this.late) { this.late = null; return; } if (this.nx) { this.nx.free(); this.nx = null; return; } if (g && !g.todo && g.ink) Views.keep(this.id, g); },
   /* she starts to change the drawing while its finer copy is still being painted: this one is good enough */
   settled() { if (this.nx) { this.nx.free(); this.nx = null; this.sh.soft = true; } },
   keep() { if (!this.sh) return; const r = this.rec; if (r.o === this.sh.ops && !this.changed) return; r.o = this.sh.ops; this.changed = false; if (!r.o.length && !r.q && !r.t) return; Box.save(this.id); },
-  lay() {
+  lay(now) {                                       // now: other strokes than those on the sheet
     const cw = colW(), g = W < 600 ? 6 : 12; const strip = this.stage === 2 && tall() ? 118 : 0; this.P = { x: cw + g, y: g, w: W - cw - g * 2, h: H - g * 2 - strip }; const P = this.P, u = Math.min(P.w, P.h) * .985 / 1000; this.u = u; this.ox = P.x + P.w / 2 - 500 * u; this.oy = P.y + P.h / 2 - 500 * u;
-    const box = { x: (P.x - this.ox) / u, y: (P.y - this.oy) / u, w: P.w / u, h: P.h / u }, ops = this.sh ? this.sh.ops : this.rec.o, was = this.sh && this.sh.st ? this.sh.st.map(s => s.done) : []; if (this.sh) { this.sh.flush(); this.shelve(); this.sh.free(); } free(this.top); this.rec.pt = Math.max(1 / u, this.rec.pt || 0);
+    const box = { x: (P.x - this.ox) / u, y: (P.y - this.oy) / u, w: P.w / u, h: P.h / u }, ops = now || (this.sh ? this.sh.ops : this.rec.o), was = this.sh && this.sh.st ? this.sh.st.map(s => s.done) : []; this.unbase(); if (this.sh) { this.sh.flush(); this.shelve(); this.sh.free(); } free(this.top); this.rec.pt = Math.max(1 / u, this.rec.pt || 0);
     this.sh = new Sheet(this.id, u * DPR, box, this.rec.pt); { const v = Views.of(this.id, ops); if (v && this.sh.fits(v) && !v.soft) this.sh.load(ops, v); else if (Views.cheap(ops)) this.sh.play(ops); else { this.sh.load(ops, v); if (v) this.nx = new Sheet(this.id, u * DPR, box, this.rec.pt).load(ops); } this.hurry = 0; } if (this.sh.ops.length === ops.length) this.sh.ops = ops.slice(); was.forEach((d, i) => { if (d) this.sh.st[i].done = true; }); this.rec.o = this.sh.ops;
     this.top = this.mode === 'paint' ? lineSheet(PICS[this.id], Math.round(1000 * u * DPR)) : null; this.lv = liveOf(this.sh.fx);
     const small = W < 600 || H < 600; this.wid = (this.stage === 2 ? (small ? 32 : 42) : this.mode === 'dark' ? Math.min(34, Math.max(16, 1000 * u * .055)) : Math.min(small ? 14 : 18, 1000 * u * .03)) / u;
@@ -43,22 +43,34 @@ const Draw = {
     this.paints(); this.jobs = this.jobs.filter(j => !j()); if (this.pend && T > this.pend && !this.act) { this.pend = 0; this.settle(); }
     sh.flush(); this.part = this.quick(c, dark, pic, dt); if (this.part) return; if (!this.busy) this.clock += dt;
     c.fillStyle = S.bg; c.fillRect(0, 0, W, H); c.fillStyle = S.side; c.fillRect(0, 0, colW(), H);
-    rbox(c, P.x, P.y + 4, P.w, P.h, 22); c.fillStyle = 'rgba(60,10,40,.2)'; c.fill(); rbox(c, P.x, P.y, P.w, P.h, 22); c.fillStyle = dark ? NIGHT : PAPER; c.fill(); c.save(); c.clip();
+    this.under(c); c.save(); c.beginPath(); c.rect(P.x, P.y, P.w, P.h); c.clip(); c.fillStyle = dark ? NIGHT : PAPER; c.fillRect(P.x, P.y, P.w, P.h);
     // hop of joy
     c.translate(this.ox, this.oy); c.scale(this.u, this.u); let hop = 0, sq = 1; const up = Math.min(110, Math.max(24, (pic._top === undefined ? pic._top = Math.min(...pic.parts.filter(p => p.d && !p.on).map(p => bounds(p.d)[1])) : pic._top) - B.y - 24)); const joy = this.fin || this.cheerAt; if (joy) { const t = T - joy - .6; if (T > joy + .6 && t < 1.1) { const q = t < .55 ? t / .55 : (t - .55) / .55; hop = Math.sin(q * Math.PI) * (t < .55 ? up : up / 2); sq = 1 + Math.sin(q * Math.PI) * .05; if (this.act) { hop = 0; sq = 1; } } }
-    c.translate(500, 960 - hop); c.scale(2 - sq, sq); c.translate(-500, -960);
-    this.sheet(c, m, dark); this.look2(dt, pic); this.face(c, pic, dark); c.restore();
+    this.hops = !!hop || sq !== 1; if (this.hops) { c.translate(500, 960 - hop); c.scale(2 - sq, sq); c.translate(-500, -960); }
+    this.sheet(c, m, dark); this.look2(dt, pic); this.face(c, pic, dark); c.restore(); this.hops = false; this.round(c);
     this.palette(c); if (this.rub && this.act && this.act.ink) this.ring(c);
     this.hand(c); this.buttons(c); if (this.pan) { this.btns = []; this.drawPanel(c); } Fx.draw(c, dt);
   },
   /* a full drawing is painted a little in every frame */
   paints() {
-    const g = this.nx || this.sh; if (!g.todo) return; if (!g.work(this.hurry ? 28 : 9, Math.ceil(Views.quota))) return; if (!this.nx) { this.sh.soft = false; this.lvAt = 0; return; }
+    if (this.late) { if (this.grow(28)) { const at = this.late; this.late = null; this.sh.take(this.bk.g); this.put(at); } return; }
+    const g = this.nx || this.sh; if (!g.todo) { this.ahead(); return; } if (!g.work(this.hurry ? 28 : 9, Math.ceil(Views.quota))) return; if (!this.nx) { this.sh.soft = false; this.lvAt = 0; return; }
     const n = this.nx, s = this.sh; [n.ink, s.ink, n.c, s.c, n.pc, s.pc] = [s.ink, n.ink, s.c, n.c, s.pc, n.pc]; n.free(); this.nx = null; s.soft = false; s.touch(0, 0, s.ink.width, s.ink.height);
   },
-  /* paint, small effects, ink and lines, in picture units; s = only this part of it */
+  /* the shadow under the paper: only the strip that shows, not a sheet as big as the paper */
+  under(c) { const P = this.P; c.fillStyle = 'rgba(60,10,40,.2)'; c.fillRect(P.x, P.y + P.h, P.w, 4); },
+  /* the paper is painted square, which is much cheaper than a round clip around big pictures; then the ground and the shadow go over its four corners */
+  round(c) {
+    const P = this.P, r = 22, key = [P.x, P.y, P.w, P.h, DPR, this.id].join(), n = Math.ceil((r + 5) * DPR) + 1, at = [[P.x, P.y], [P.x + P.w - r, P.y], [P.x, P.y + P.h - r], [P.x + P.w - r, P.y + P.h - r]].map(q => [Math.floor(q[0] * DPR), Math.floor(q[1] * DPR)]);
+    if (!this.rims || this.rimKey !== key) {
+      free(this.rims); this.rims = newCanvas(n * 4, n); this.rimKey = key; const z = this.rims.getContext('2d');
+      at.forEach(([X, Y], i) => { z.save(); z.beginPath(); z.rect(i * n, 0, n, n); z.clip(); z.setTransform(DPR, 0, 0, DPR, i * n - X, -Y); const a = P.x + (i % 2 ? P.w - r : 0), b = P.y + (i > 1 ? P.h - r : 0); z.beginPath(); z.rect(a, b, r, r + (i > 1 ? 4 : 0)); z.clip(); z.fillStyle = SECT[sectOf(this.id)].bg; z.fillRect(a, b, r, r + 4); rbox(z, P.x, P.y + 4, P.w, P.h, r); z.fillStyle = 'rgba(60,10,40,.2)'; z.fill(); z.globalCompositeOperation = 'destination-out'; rbox(z, P.x, P.y, P.w, P.h, r); z.fillStyle = '#000'; z.fill(); z.restore(); });
+    }
+    at.forEach(([X, Y], i) => lay1(c, this.rims, X, Y, i * n, 0, n, n));
+  },
+  /* paint, small effects, ink and lines, in picture units; s = only this part of it. A layer made for this screen is copied pixel by pixel */
   sheet(c, m, dark, s) {
-    const sh = this.sh, B = sh.box, k = sh.k, put = (im, x, y, w, h) => { if (!s) { c.drawImage(im, x, y, w, h); return; } const f = im.width / w, a = Math.max(0, Math.floor((s[0] - x) * f)), b = Math.max(0, Math.floor((s[1] - y) * f)), e = Math.min(im.width, Math.ceil((s[2] - x) * f)), d = Math.min(im.height, Math.ceil((s[3] - y) * f)); if (e > a && d > b) c.drawImage(im, a, b, e - a, d - b, x + a / f, y + b / f, (e - a) / f, (d - b) / f); };
+    const sh = this.sh, B = sh.box, k = sh.k, put = (im, x, y, w, h) => { const z = this.u * DPR; if (!this.hops && Math.abs(im.width - w * z) < 1.01 && Math.abs(im.height - h * z) < 1.01) { const X = Math.round((this.ox + (x + w / 2) * this.u) * DPR - im.width / 2), Y = Math.round((this.oy + (y + h / 2) * this.u) * DPR - im.height / 2), q = s ? [(this.ox + s[0] * this.u) * DPR - X, (this.oy + s[1] * this.u) * DPR - Y, (this.ox + s[2] * this.u) * DPR - X, (this.oy + s[3] * this.u) * DPR - Y] : [0, 0, 1e9, 1e9], a = Math.max(0, Math.floor(q[0])), b = Math.max(0, Math.floor(q[1])); lay1(c, im, X + a, Y + b, a, b, Math.min(im.width, Math.ceil(q[2])) - a, Math.min(im.height, Math.ceil(q[3])) - b); return; } if (!s) { c.drawImage(im, x, y, w, h); return; } const f = im.width / w, a = Math.max(0, Math.floor((s[0] - x) * f)), b = Math.max(0, Math.floor((s[1] - y) * f)), e = Math.min(im.width, Math.ceil((s[2] - x) * f)), d = Math.min(im.height, Math.ceil((s[3] - y) * f)); if (e > a && d > b) c.drawImage(im, a, b, e - a, d - b, x + a / f, y + b / f, (e - a) / f, (d - b) / f); };
     if (sh.pc) put(sh.pc, B.x, B.y, B.w, B.h); if (this.stage < 2) this.guides(c, dark, put);
     if (this.stage === 2 && T > this.lvAt && !this.busy) { this.lvAt = T + .35; this.lv = liveOf(sh.fx); } if (m !== 'paint') drawLive(c, this.lv, this.clock);
     put(sh.ink, B.x, B.y, B.w, B.h); if (m === 'paint') drawLive(c, this.lv, this.clock); if (this.top) put(this.top, 0, 0, 1000, 1000);
@@ -84,21 +96,23 @@ const Draw = {
     const g = 22, Z = SECT[sectOf(this.id)], hit = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3], paper = [P.x, P.y, P.x + P.w, P.y + P.h];
     for (const q of R) {
       const w = q[2] - q[0], h = q[3] - q[1], inn = q[0] >= P.x && q[1] >= P.y && q[2] <= paper[2] && q[3] <= paper[3], edge = !inn || ((q[0] < P.x + g || q[2] > paper[2] - g) && (q[1] < P.y + g || q[3] > paper[3] - g)); c.save(); c.beginPath(); c.rect(q[0], q[1], w, h); c.clip();
-      if (edge) { c.fillStyle = Z.bg; c.fillRect(q[0], q[1], w, h); c.fillStyle = Z.side; c.fillRect(0, 0, colW(), H); rbox(c, P.x, P.y + 4, P.w, P.h, g); c.fillStyle = 'rgba(60,10,40,.2)'; c.fill(); }
-      if (hit(q, paper)) { c.save(); if (edge) { rbox(c, P.x, P.y, P.w, P.h, g); c.clip(); } c.fillStyle = dark ? NIGHT : PAPER; c.fillRect(q[0], q[1], w, h); c.translate(this.ox, this.oy); c.scale(u, u); this.sheet(c, this.mode, dark, [(q[0] - this.ox) / u - 2, (q[1] - this.oy) / u - 2, (q[2] - this.ox) / u + 2, (q[3] - this.oy) / u + 2]); this.face(c, pic, dark); c.restore(); }
+      if (edge) { c.fillStyle = Z.bg; c.fillRect(q[0], q[1], w, h); c.fillStyle = Z.side; c.fillRect(0, 0, colW(), H); this.under(c); }
+      if (hit(q, paper)) { c.save(); if (edge) { c.beginPath(); c.rect(P.x, P.y, P.w, P.h); c.clip(); } c.fillStyle = dark ? NIGHT : PAPER; c.fillRect(q[0], q[1], w, h); c.translate(this.ox, this.oy); c.scale(u, u); this.sheet(c, this.mode, dark, [(q[0] - this.ox) / u - 2, (q[1] - this.oy) / u - 2, (q[2] - this.ox) / u + 2, (q[3] - this.oy) / u + 2]); this.face(c, pic, dark); c.restore(); if (edge) this.round(c); }
       if (this.sides().some(v => hit(q, v))) this.palette(c); if (this.rub && a && a.ink) this.ring(c); this.btns = []; this.buttons(c); c.restore();
     }
     if (Fx.a.length) Fx.draw(c, dt); return true;
   },
-  calm() { return T - this.t0 > 3 && T - this.touched > 1.2 && !this.jobs.length && !this.pan && !(this.fin && T - this.fin < 3) && !(this.cheerAt && T - this.cheerAt < 3); },
+  calm() { return T - this.t0 > 3 && T - this.touched > 1.2 && !this.late && !this.sh.todo && !this.jobs.length && !(this.pan && T - this.pan.t < .6) && !(this.fin && T - this.fin < 3) && !(this.cheerAt && T - this.cheerAt < 3); },
   ring(c) { const a = this.act; c.lineWidth = 3; c.strokeStyle = '#8a7fb0'; disc(c, a.x, a.y, this.wid2() * this.u / 2, 'rgba(255,255,255,.6)'); c.stroke(); },
   /* the drawing to trace, in solid lines: all of it pale, the part to draw now strong, a light runs along it to show the way */
   guides(c, dark, put = (im, x, y, w, h) => c.drawImage(im, x, y, w, h)) {
     const sh = this.sh, pt = 1 / this.u, pic = PICS[this.id], px = Math.round(1000 * this.u * DPR), eyes = (pic.eyes || []).length, a = this.shown < 0 ? 1 : this.shown ? clamp((T - this.shown) / .7, 0, 1) : 0; if (!a && eyes) return;
     if (!this.pale || this.pale.width !== px) { free(this.pale); this.pale = lineSheet(pic, px, dark ? PALEN : PALE, p => !p.s, false, null, .55); }   // nose, mouth, fur: what is not traced
-    c.lineCap = c.lineJoin = 'round'; const line = r => { const n = Math.max(2, Math.floor(r.p.length * (a || 1))); c.beginPath(); for (let i = 0; i < n; i++) i ? c.lineTo(r.p[i][0], r.p[i][1]) : c.moveTo(r.p[i][0], r.p[i][1]); c.stroke(); };
-    c.globalAlpha = this.fin ? .8 + .2 * Math.sin(this.clock * 4) : a ? .55 * a : .3; if (this.fin) { if (!this.bold || this.bold.width !== px) { free(this.bold); this.bold = lineSheet(pic, px, dark ? '#ffffff' : '#8f7fe0', p => !p.s, false, null, .6); } put(this.bold, 0, 0, 1000, 1000); } else put(this.pale, 0, 0, 1000, 1000); c.globalAlpha = 1; if (this.fin) return;
-    sh.st.forEach((s, i) => { if (s.done) return; const on = a && i === this.cur; if (on) { c.strokeStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(120,100,190,.16)'; c.lineWidth = 20 * pt; s.runs.forEach(line); } c.globalAlpha = a ? 1 : .45; c.lineWidth = (on ? 5 : 3) * pt; c.strokeStyle = on ? (dark ? '#ffffff' : '#6f5bd0') : dark ? 'rgba(185,169,255,.6)' : 'rgba(150,138,198,.75)'; s.runs.forEach(line); c.globalAlpha = 1; });
+    c.lineCap = c.lineJoin = 'round'; const line0 = (c, r) => { const n = Math.max(2, Math.floor(r.p.length * (a || 1))); c.beginPath(); for (let i = 0; i < n; i++) i ? c.lineTo(r.p[i][0], r.p[i][1]) : c.moveTo(r.p[i][0], r.p[i][1]); c.stroke(); };
+    if (this.fin) { c.globalAlpha = .8 + .2 * Math.sin(this.clock * 4); if (!this.bold || this.bold.width !== px) { free(this.bold); this.bold = lineSheet(pic, px, dark ? '#ffffff' : '#8f7fe0', p => !p.s, false, null, .6); } put(this.bold, 0, 0, 1000, 1000); c.globalAlpha = 1; return; } c.globalAlpha = 1; const pale = () => { c.globalAlpha = .55 * a; put(this.pale, 0, 0, 1000, 1000); c.globalAlpha = 1; };
+    const walk = c => sh.st.forEach((s, i) => { if (s.done) return; const on = a && i === this.cur; if (on) { c.strokeStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(120,100,190,.16)'; c.lineWidth = 20 * pt; s.runs.forEach(r => line0(c, r)); } c.globalAlpha = a ? 1 : .45; c.lineWidth = (on ? 5 : 3) * pt; c.strokeStyle = on ? (dark ? '#ffffff' : '#6f5bd0') : dark ? 'rgba(185,169,255,.6)' : 'rgba(150,138,198,.75)'; s.runs.forEach(r => line0(c, r)); c.globalAlpha = 1; });
+    // once the lines stand still they are drawn one time, together with the pale ones, and copied after that
+    if (a && a < 1) { pale(); walk(c); } else { const key = [this.id, px, a, this.cur, dark, pt, this.ox, this.oy, sh.st.map(s => +s.done)].join(), q = 40, n = Math.round(1080 * this.u * DPR); if (!this.way || this.wayKey !== key) { this.wayKey = key; if (!this.way || this.way.width !== n) { free(this.way); this.way = newCanvas(n, n); } const z = this.way.getContext('2d'); z.setTransform(1, 0, 0, 1, 0, 0); z.clearRect(0, 0, n, n); const f = this.u * DPR, at = v => (v + 500 * this.u) * DPR - Math.round((v + 500 * this.u) * DPR - n / 2) - 500 * f; z.setTransform(f, 0, 0, f, at(this.ox), at(this.oy)); z.lineCap = z.lineJoin = 'round'; z.globalAlpha = a ? .55 : .3; z.drawImage(this.pale, 0, 0, 1000, 1000); z.globalAlpha = 1; walk(z); } put(this.way, -q, -q, 1080, 1080); }
     const s = sh.st[this.cur]; if (a >= 1 && s && !s.done && !this.busy) { const all = s.runs.reduce((n, r) => n + r.p.length, 0), q = (T * 42) % (all + 26); let k = q; for (const r of s.runs) { if (k < r.p.length) { for (let j = 0; j < 7; j++) { const v = r.p[Math.floor(k) - j * 2]; if (v) disc(c, v[0], v[1], (7.5 - j) * pt, `rgba(255,${dark ? 240 : 170},${dark ? 150 : 40},${.95 - j * .13})`); } break; } k -= r.p.length; } }
   },
   look2(dt, pic) {
@@ -107,7 +121,13 @@ const Draw = {
     if (T > this.blinkAt + .15) this.blinkAt = T + 1.6 + Math.random() * 3; this.blink = T > this.blinkAt ? 1 : 0;
   },
   face(c, pic, dark) { if ((pic.eyes || []).length) drawEyes(c, pic, { ...this.look, blink: this.blink, glow: dark }); },
+  /* the column of colours and brushes stands still nearly always: then it is one picture */
   palette(c) {
+    if (tall() || this.later || T - this.t0 < 3.6 || (this.sel === null && !this.rub)) { this.column(c); return; }
+    const key = [this.id, this.stage, W, H, DPR, this.sel, this.rub, this.br, this.cust, this.last.join(), this.pslot, this.pbr].join(); if (!this.colP || this.colKey !== key) { const w = Math.ceil((colW() + 12) * DPR), h = main.height; if (!this.colP || this.colP.width !== w || this.colP.height !== h) { free(this.colP); this.colP = newCanvas(w, h); } const z = this.colP.getContext('2d'); z.setTransform(1, 0, 0, 1, 0, 0); z.clearRect(0, 0, w, h); z.setTransform(DPR, 0, 0, DPR, 0, 0); this.column(z); this.colKey = this.later ? '' : key; }
+    lay1(c, this.colP);
+  },
+  column(c) {
     const dark = this.mode === 'dark' && this.stage < 2, none = this.sel === null && !this.rub;
     for (const s of this.slots) {
       if (s.i > 9 && !this.last[s.i - 10]) continue; const on = s.i === 8 ? this.rub : !this.rub && (s.i > 9 ? this.sel === 9 && this.cust === this.last[s.i - 10] : this.sel === s.i); let k = back((T - this.t0) * 4 - s.i * .16) * (on ? 1.14 : 1); if (k <= 0) continue; if (none && s.i < 8) k *= 1 + .13 * Math.max(0, Math.sin(T * 5 - s.i * .75)); if (this.pslot === s.i) k *= .93;
@@ -188,17 +208,44 @@ const Draw = {
   },
   /* the whole drawing again from its strokes, with marks for the last steps, so that the next steps back are quick */
   replay(at) {
-    this.settled();
+    this.settled(); if (this.based(at)) return;
     const g = this.sh, L = this.past, n = L.length; let k = n; while (k > 0 && k > n - 12 && L[k - 1].some(o => o.k || o.r !== undefined) && L[k - 1].every((o, i) => o === (L[k] || at)[i])) k--; if (this.mode === 'line' || this.mode === 'dark') while (k < n && !L[k].some(o => o.k)) k++;
     g.ops = []; g.reset(); let from = k < n ? L[k] : at; g.play(from); for (let i = k; i < n; i++) { g.shoot(L[i]); const to = L[i + 1] || at; g.play(to.slice(from.length)); from = to; }
+  },
+  /* The way back in an old drawing. Hundreds of strokes take seconds to paint again, so a second sheet, the base, is painted while the finger rests:
+     it holds the drawing as it was at the oldest mark of the sheet in use, with marks of its own for the steps before that. Going back is then only a copy.
+     bk: {g: the sheet, to: the strokes it is painted from, n: how many of them are on it, from: marks from this stroke on} */
+  unbase() { if (this.bk) this.bk.g.free(); this.bk = null; },
+  fitsBase(at) { const b = this.bk; if (!b || b.n > at.length) return false; for (let i = 0; i < b.n; i++) if (b.to[i] !== at[i]) return false; return true; },
+  /* the base for these strokes: the one that is there, taken back by its marks if it is ahead, or a new one */
+  base(at) {
+    const b = this.bk, M = b && b.g.marks; if (b) while (!this.fitsBase(at)) { const m = M && M[M.length - 1]; if (!m || !b.g.rewind(m.at, true)) { this.unbase(); break; } b.n = m.at; }
+    if (this.bk) { this.bk.to = at; return; } const s = this.sh, st = at.map((o, i) => this.starts(o) ? i : -1).filter(i => i >= 0), g = new Sheet(this.id, s.k, s.box, s.pt); g.room = 6e6; this.bk = { g, to: at, n: 0, from: st[Math.max(0, st.length - 26)] || 0 };
+  },
+  /* does a step begin with this stroke? */
+  starts(o) { return !!(o.p && !o.g && !o.l || o.k); },
+  /* some more strokes onto the base, for ms milliseconds or n strokes; true = it is ready */
+  grow(ms, n = 1e9) {
+    const b = this.bk, t = performance.now(); for (; b.n < b.to.length; b.n++) { if (n-- <= 0 || performance.now() - t > ms) return false; const o = b.to[b.n]; if (b.n >= b.from && b.g.pg && this.starts(o)) b.g.shoot(b.n); b.g.play([o]); } b.g.flush(); return true;
+  },
+  /* the finger rests: a little more of the base */
+  ahead() {
+    if (this.stage < 2 || this.act || this.jobs.length || this.pan || T - this.touched < .5 || T - this.t0 < 1.5) return; const M = this.sh.marks, m = M && M[0], n = m ? m.at.length : this.sh.ops.length, b = this.bk;
+    if (!b || b.n !== n || b.last !== this.sh.ops[n - 1] || (b.g.marks && !b.g.marks.length)) { const at = m ? m.at : this.sh.ops.slice(); if (!b && Views.cheap(at)) return; if (b && b.n === n && this.fitsBase(at)) { if (this.past.length && !m && T - this.touched < 2) return; this.unbase(); } this.base(at); }
+    if (this.grow(8, Math.ceil(Views.quota))) this.bk.last = this.bk.to[n - 1];
+  },
+  /* back to these strokes by way of the base; if much of it is still to be painted, the old picture stays until it is ready */
+  based(at) {
+    this.late = null; if (!this.sh.pg || Views.cheap(at) || (this.mode !== 'paint' && !at.some(o => o.k))) return false; this.base(at); this.sh.todo = null;
+    if (Views.cheap(at.slice(this.bk.n))) { this.grow(1e9); this.sh.take(this.bk.g); } else this.late = at; return true;
   },
   undo() {
     if (this.act) { this.act.dead = 1; this.lift(this.act); } this.jobs = this.jobs.filter(j => !j(1)); this.jobs = []; this.settled(); const g = this.sh, now = this.list(); if (!now.length && !this.past.length) return;
     if (!this.past.length) { const b = []; now.forEach((o, i) => { if (o.p && !o.g && !o.l || o.k) b.push(i); }); for (const i of b.slice(-13)) this.past.push(now.slice(0, i)); }       // an old drawing: every stroke is a step
-    const at = this.past.pop(); this.next2.push(now); if (now.some(o => o.k) !== at.some(o => o.k) || !g.rewind(at, true)) this.replay(at); this.put(at); Snd.pop(1);
+    const at = this.past.pop(); this.next2.push(now); if (now.some(o => o.k) !== at.some(o => o.k) || this.late || !g.rewind(at, true)) this.replay(at); this.put(at); Snd.pop(1);
   },
   redo() {
-    const to = this.next2.pop(); if (!to) return; if (this.act) { this.act.dead = 1; this.lift(this.act); } const now = this.sh.ops, keep = this.next2, same = now.every((o, i) => o === to[i]); this.step(); this.next2 = keep;
+    const to = this.next2.pop(); if (!to) return; if (this.late) { this.past.push(this.list()); this.replay(to); this.put(to); Snd.pop(5); return; } if (this.act) { this.act.dead = 1; this.lift(this.act); } const now = this.sh.ops, keep = this.next2, same = now.every((o, i) => o === to[i]); this.step(); this.next2 = keep;
     if (same) this.sh.play(to.slice(now.length)); else { this.sh.ops = []; this.sh.reset(); this.sh.play(to); } this.put(to); Snd.pop(5);
   },
   put(a) { this.sh.ops = a.slice(); if (a.done && this.sh.st) this.sh.st.forEach((v, i) => { v.done = a.done[i]; }); this.after(); },
@@ -213,7 +260,7 @@ const Draw = {
     if (!this.act) this.start(p);
   },
   start(p) {
-    if (this.sh.todo) { this.hurry = 1; return; }
+    if (this.sh.todo || this.late) { this.hurry = 1; return; }
     const col = this.stage === 2; if (this.sel === null) this.pick(this.mode === 'dark' && !col ? 0 : Math.floor(((T * 5 / .75) % 8.4)) % 8); this.step(); this.act = p; p.len = 0; p.away = 0; p.mv = T; this.pend = 0; this.pslot = -1; const [x, y] = this.U(p), o = {}; if (this.mode === 'dark' && !col) o.b = this.sel === 9 ? 0 : this.sel; else o.c = this.hue(); o.w = Math.round(this.wid);
     if (this.rub) { this.jobs = this.jobs.filter(j => !j(1)); delete o.b; delete o.c; o.e = 1; o.w = Math.round(this.wid2()); if (col && this.mode !== 'paint') o.z = 1; p.area = col ? this.sh.area(x, y) : 0; }
     else if (col) { o.r = this.sh.near(x, y, Math.max(16 / this.u, 20)); p.here = this.sh.area(x, y); p.hit = 0; p.out = p.here === regions(this.sh.pg).bg || o.r !== p.here || (this.sh.all[p.here] * 16 * this.u * this.u > 1600 && this.sh.edge(x, y, 6 / this.u, o.r)); if (this.br) o.t = this.br; o.w = Math.round(this.wid * BWIDE[this.br] * [.45, 1, 1.75][this.size]); }

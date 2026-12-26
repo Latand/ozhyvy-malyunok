@@ -36,7 +36,7 @@ const KEY1 = 'ozhyvy-1:', KEY = 'ozhyvy-2:', Box = {
   /* a newer record from the database */
   take(id, r) {
     const live = scr === Draw && Draw.id === id && Draw.sh, c = Box.s[id]; if (live && (Draw.act || Draw.past.length)) { if (!c.q) c.q = r.d ? r.o : r.q; return; }        // she is drawing already: hers stays, the older one is kept behind it
-    Box.s[id] = r; Box.had.add(id); if (live) { Draw.sh.ops = r.o; Draw.rec = r; Draw.changed = false; Draw.sh.free(); Draw.sh = null; Draw.enter(); } if (scr === Chooser) Chooser.pic = null; if (Box.changed) Box.changed(id);
+    Box.s[id] = r; Box.had.add(id); if (live) { Draw.settled(); Draw.sh.ops = r.o; Draw.rec = r; Draw.changed = false; Draw.sh.free(); Draw.sh = null; Draw.enter(); } if (scr === Chooser) Chooser.pic = null; if (Box.changed) Box.changed(id);
   },
   get(id) { return Box.s[id] || (Box.s[id] = { o: [], d: 0, q: null, t: 0 }); },
   has(id) { const r = Box.s[id]; return !!r && (r.o.length > 0 || !!r.q); },
@@ -78,7 +78,7 @@ const KEY1 = 'ozhyvy-1:', KEY = 'ozhyvy-2:', Box = {
     if (!c || (!live && !c.t)) { Box.s[id] = r; if (scr === Chooser) Chooser.pic = null; return; }
     if (c.d) return; if (live) { if (Draw.act) Draw.lift(Draw.act); Draw.jobs = Draw.jobs.filter(j => !j(1)); }
     if (r.d || r.q) c.q = r.d ? r.o : r.q; c.pt = Math.max(c.pt || 0, r.pt || 0);
-    if (!r.d && r.o.length) { if (live) { Draw.sh.ops = r.o.concat(Draw.sh.ops); Draw.shown = Draw.shown || -9; Draw.lay(); } else c.o = r.o.concat(c.o); }
+    if (!r.d && r.o.length) { if (live) { Draw.shown = Draw.shown || -9; Draw.lay(r.o.concat(Draw.sh.ops)); } else c.o = r.o.concat(c.o); }
     Box.save(id);
   },
   async cloud() {

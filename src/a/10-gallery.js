@@ -40,6 +40,12 @@ const Gallery = {
   /* the column of sections: two in a row on a phone lying down; it scrolls when they do not all fit */
   cell() { const two = H < 480, x0 = galW(), n = Math.ceil(SECT.length / (two ? 2 : 1)), free = H - (two ? 12 : 20), least = two ? 62 : x0 < 90 ? 90 : 104; let c = Math.min(free / n, two ? 170 : x0 * 1.75); if (c < least) c = Math.max(least, free / (Math.floor(free / least) + .5 > n ? n : Math.floor(free / least - .5) + .5)); return { two, c, n, max: Math.max(0, c * n - free) }; },
   tab(i) { const x0 = galW(), q = this.cell(), y0 = (H - Math.min(H - (q.two ? 12 : 20), q.c * q.n)) / 2 - clamp(this.ty, 0, q.max); return q.two ? { x: i % 2 ? 92 : 32, y: y0 + q.c * (Math.floor(i / 2) + .5), r: 22, f: 0, k: 1.08 } : { x: x0 / 2, y: y0 + q.c * (i + .5) - 14, r: Math.min(x0 * .335, q.c * .31), f: x0 < 90 ? 12 : 14, k: 1.12 }; },
+  /* what this frame would look like, in words; '' while something moves or a picture is on its way. The same words again: nothing to paint (loop) */
+  still() {
+    if (T - this.t0 < 1.6 || this.v || this.drag || this.col) return ''; const L = this.lay(), s = this.sect, y = this.sy[s]; if (y < 0 || y > L.max) return ''; let first = -1;
+    for (let i = 0; i < L.S.ids.length; i++) { const id = L.S.ids[i]; if (first < 0 && !Box.has(id)) first = i; const r = this.rect(i, L); if (r.y <= H && r.y + r.h >= 0 && !this.pics[id + '|' + Math.round(r.w * DPR)]) return ''; }
+    return [s, y, this.ty, this.press, this.ptab, first, T % 2.6 < .16, W, H, DPR].join();
+  },
   draw(c, dt) {
     const L = this.lay(), S = L.S, s = this.sect;
     if (!this.drag) { this.sy[s] += this.v * dt; this.v *= Math.exp(-dt * 3.2); if (Math.abs(this.v) < 4) this.v = 0; const g = clamp(this.sy[s], 0, L.max); if (g !== this.sy[s]) { this.sy[s] += (g - this.sy[s]) * Math.min(1, dt * 14); this.v *= .7; if (Math.abs(g - this.sy[s]) < .5) this.sy[s] = g; } }
@@ -49,7 +55,7 @@ const Gallery = {
     S.ids.forEach((id, i) => {
       const r = this.rect(i, L); if (r.y > H || r.y + r.h < 0) return; const a = back((T - this.t0) * 3.4 - i * .09); if (a <= 0) return;
       const dark = modeOf(id) === 'dark', px = Math.round(r.w * DPR), key = id + '|' + px;
-      if (!this.pics[key] && made < 1) { try { const q = Views.pic(id, px); if (q) { made++; this.pics[key] = q; } else if (!this.pics['-' + key]) { made++; this.pics['-' + key] = sheetPic(id, px, false, true); } } catch (e) { console.error(e); this.pics[key] = newCanvas(1, 1); } }
+      if (!this.pics[key] && made < 1) { try { const q = Views.pic(id, px); if (q) { made++; this.pics[key] = q; free(this.pics['-' + key]); delete this.pics['-' + key]; } else if (!this.pics['-' + key]) { made++; this.pics['-' + key] = sheetPic(id, px, false, true); } } catch (e) { console.error(e); this.pics[key] = newCanvas(1, 1); } }
       c.save(); c.translate(r.x + r.w / 2, r.y + r.h / 2); const pr = this.press === i ? .96 : 1; c.scale(a * pr, a * pr); c.translate(-r.w / 2, -r.h / 2);
       rbox(c, 0, 5, r.w, r.h, 18); c.fillStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(90,30,40,.16)'; c.fill(); rbox(c, 0, 0, r.w, r.h, 18); c.fillStyle = dark ? NIGHT : PAPER; c.fill();
       if (dark) { c.lineWidth = 2; c.strokeStyle = '#5a49b8'; c.stroke(); }
@@ -96,6 +102,7 @@ const Chooser = {
     this.btns = Q.B.map((q, i) => ({ x: q[0], y: q[1], r: Q.b / 2, id: i ? 'pen' : 'joy', off: T - this.t0 < .6, tap: () => i ? Draw.open(id) : playIt(id) }));
     this.btns.forEach((b, i) => { const k = back((T - this.t0) * 4 - .5 - i * .3), h = this.wob > T ? Math.abs(Math.sin((this.wob - T) * 12)) * 14 : 0; if (k > 0) { c.save(); c.translate(b.x, b.y - h); c.scale(k, k); roundBtn(c, 0, 0, Q.b, b.id, pressed === b.x + ',' + b.y); word(c, i ? 'малювати' : 'грати', 0, Q.b / 2 + 17, W < 600 ? 18 : 21, '#fff'); c.restore(); } });
   },
+  still() { const g = T - this.t0 < 1.6 || this.wob > T || this.stale || !this.pic ? '' : Gallery.still(); return g && [g, this.id, this.t0, pressed].join(); },
   down() {}, move() {}, cancel() {},
   up(p) { if (p.far || p.t - this.t0 < .6) return; const Q = this.place(); if (p.x > Q.x && p.x < Q.x + Q.s && p.y > Q.y && p.y < Q.y + Q.s) { this.wob = T + .55; Snd.pop(6); } else { Snd.pop(0); go(Gallery, true); } },
 };

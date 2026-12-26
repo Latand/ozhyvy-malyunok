@@ -84,18 +84,22 @@ class Sheet {
     this.catchUp();
     const L = this.layer().canvas, M = this.marks || (this.marks = []); if (!this.before) { this.before = newCanvas(L.width, L.height); this.before.getContext('2d').drawImage(L, 0, 0); this.kept = 0; }
     else { const r = this.piece(), m = M[M.length - 1]; if (r) { const cv = newCanvas(r[2], r[3]); cv.getContext('2d').drawImage(this.before, r[0], r[1], r[2], r[3], 0, 0, r[2], r[3]); if (m) { m.cv = cv; m.r = r; this.kept += r[2] * r[3]; } else free(cv); this.carry(L, this.before, r); } }
-    this.hot = null; M.push({ at, g: this.grid.slice(), f: this.fx.slice(), n: this.got.slice() }); while (M.length > 40 || (this.kept > 11e6 && M.length > 2)) { const o = M.shift(); if (o.cv) { this.kept -= o.r[2] * o.r[3]; free(o.cv); } }
+    this.hot = null; M.push({ at, g: this.grid.slice(), f: this.fx.slice(), n: this.got.slice() }); while (M.length > 40 || (this.kept > (this.room || 11e6) && M.length > 2)) { const o = M.shift(); if (o.cv) { this.kept -= o.r[2] * o.r[3]; free(o.cv); } }
   }
   piece() { const h = this.hot; if (!h) return null; const x = Math.max(0, Math.floor(h[0]) - 1), y = Math.max(0, Math.floor(h[1]) - 1), w = Math.min(this.ink.width, Math.ceil(h[2]) + 1) - x, q = Math.min(this.ink.height, Math.ceil(h[3]) + 1) - y; return w > 0 && q > 0 ? [x, y, w, q] : null; }
   carry(from, to, r) { const c = to.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(...r); c.drawImage(from, r[0], r[1], r[2], r[3], r[0], r[1], r[2], r[3]); c.restore(); }
   /* back to the last mark, if it is the one for this list of strokes; drop: and forget that mark */
   rewind(at, drop) {
-    this.catchUp();
-    const M = this.marks, m = M && M[M.length - 1]; if (!m || m.at !== at || !this.grid || !this.before) return false; const L = this.layer().canvas, r = this.piece(); if (r) { this.carry(this.before, L, r); this.touch(...r); }
+    const M = this.marks, m = M && M[M.length - 1]; if (!m || m.at !== at || !this.grid || !this.before) return false; this.catchUp(); const L = this.layer().canvas, r = this.piece(); if (r) { this.carry(this.before, L, r); this.touch(...r); }
     this.grid = m.g.slice(); this.fx = m.f.slice(); this.got = m.n.slice(); this.hot = null; if (drop) this.unmark(); return true;
   }
   unmark() { const M = this.marks || []; M.pop(); const m = M[M.length - 1]; if (!m) { free(this.before); this.before = null; return; } if (m.cv) { const r = m.r, c = this.before.getContext('2d'); c.clearRect(...r); c.drawImage(m.cv, r[0], r[1]); this.kept -= r[2] * r[3]; free(m.cv); m.cv = null; this.hot = [r[0], r[1], r[0] + r[2], r[1] + r[3]]; } }
   forget() { for (const m of this.marks || []) free(m.cv); free(this.before); this.marks = this.before = this.hot = null; }
+  /* the paint of another sheet of the same drawing, with all that is known about it */
+  take(g) {
+    if (this.qu) this.flush(); this.todo = null; this.forget(); if (this.pg !== g.pg) { this.pg = g.pg; this.lab = g.lab; this.all = g.all; } const w = this.ink.width, h = this.ink.height;
+    this.carry(g.layer().canvas, this.layer().canvas, [0, 0, w, h]); this.touch(0, 0, w, h); this.hot = null; this.grid = g.grid.slice(); this.fx = g.fx.slice(); this.got = g.got.slice();
+  }
   layer() { if (this.qu) this.flush(); return this.pc ? this.pc.getContext('2d') : this.c; }       // where the paint goes
   /* the outlines are ready: what she left untouched of the small lines gets a thin dark line, and the paper is divided into areas along HER lines */
   mark(fresh) {
@@ -106,7 +110,7 @@ class Sheet {
     if (this.dn) { if (!this.dry) this.small(); this.dg = this.dn; } if (this.only) return;
     const big = p => { const b = bounds(p.d); return Math.min(b[2] - b[0], b[3] - b[1]) > 84; }, on = new Set(this.pic.parts.map(p => p.n).filter(Boolean));
     const sig = this.st.map(s => s.runs.map(r => r.cov.filter((v, i) => v && i % 9 === 0).map(v => Math.round(v.x + v.y)).join()).join()).join('|'); this.pic._pgs = this.pic._pgs || {};
-    let pg = this.pic._pgs[sig]; if (!pg) { pg = { id: this.pic.id, least: 700, parts: this.pic.parts.filter(p => p.d && (!p.no || p.role === 'frame') && !p.solid && (!isLine(p) || (this.pic.orb && p.s && (p.role === 'line' || p.role === 'row'))) && (p.s || p.role === 'frame' || (big(p) && !(p.on && !on.has(p.on))))).map(p => ({ d: this.hers(p), n: p.n, on: p.on, i: p.i, f: p.f, role: p.role, src: p })) }; const o = this.pic._pgs; for (const k of Object.keys(o).slice(0, -2)) { for (const m in o[k]._mk || {}) free(o[k]._mk[m]); delete o[k]; } o[sig] = pg; }
+    let pg = this.pic._pgs[sig]; if (!pg) { pg = { id: this.pic.id, least: 700, parts: this.pic.parts.filter(p => p.d && (!p.no || p.role === 'frame') && !p.solid && (!isLine(p) || (this.pic.orb && p.s && (p.role === 'line' || p.role === 'row'))) && (p.s || p.role === 'frame' || (big(p) && !(p.on && !on.has(p.on))))).map(p => ({ d: this.hers(p), n: p.n, on: p.on, i: p.i, f: p.f, role: p.role, src: p })) }; const o = this.pic._pgs; for (const k of Object.keys(o).slice(0, -2)) { for (const m in o[k]._mk || {}) free(o[k]._mk[m]); o[k]._mk = {}; delete o[k]; } o[sig] = pg; }
     this.areas(pg); this.pc = newCanvas(this.ink.width, this.ink.height); this.unit(this.pc.getContext('2d'));
     for (const o of loose) { const q = this.begin({ c: o.c, w: o.w, l: 1, p: [] }); for (let i = 0; i < o.p.length; i += 2) this.add(q, o.p[i], o.p[i + 1]); this.finish(q); }
   }
@@ -230,7 +234,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   lines(o) {
     const q = o, p = q.p, n = p.length, h = o.w * (o.t ? .95 : .5) + 2; let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
     for (let i = 0; i < n; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); }
-    this.inside(o.r, [a - h, b - h, c + h, d + h], t => { if (o.t) { const v = { ...q, p: [], _k: 0, _n: 0 }; for (let i = 0; i < n / 2; i++) { v.p.push(p[i * 2], p[i * 2 + 1]); brush(t, v, i); } brush(t, v, n / 2 - 1, true); return; } t.strokeStyle = CO(o.c); t.lineWidth = o.w; t.beginPath(); t.moveTo(p[0], p[1]); for (let i = 2; i < n; i += 2) t.quadraticCurveTo(p[i - 2], p[i - 1], (p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2); t.lineTo(p[n - 2], p[n - 1]); t.stroke(); });
+    this.inside(o.r, [a - h, b - h, c + h, d + h], t => { if (o.t) { if (ONCE.has(o.t)) { brush(t, { ...q, all: 1 }, n / 2 - 1); return; } const v = { ...q, p: [], _k: 0, _n: 0 }; for (let i = 0; i < n / 2; i++) { v.p.push(p[i * 2], p[i * 2 + 1]); brush(t, v, i); } brush(t, v, n / 2 - 1, true); return; } t.strokeStyle = CO(o.c); t.lineWidth = o.w; t.beginPath(); t.moveTo(p[0], p[1]); for (let i = 2; i < n; i += 2) t.quadraticCurveTo(p[i - 2], p[i - 1], (p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2); t.lineTo(p[n - 2], p[n - 1]); t.stroke(); });
   }
   redo() { const a = this.ops, was = this.st && this.st.map(s => s.done); this.ops = []; this.reset(); this.play(a); if (was) this.st.forEach((s, i) => { s.done = was[i]; }); }
 

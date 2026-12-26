@@ -1,6 +1,6 @@
 /* The drawing is alive: it follows the finger and collects what it loves. */
 function scenery(kind) {
-  const cv = newCanvas(Math.ceil(W * DPR), Math.ceil(H * DPR)), c = cv.getContext('2d'); c.scale(DPR, DPR); const g = H * .8, m = Math.min(W, H), grad = (a, b, y0 = 0, y1 = H) => { const q = c.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
+  const cv = newCanvas(main.width, main.height), c = cv.getContext('2d'); c.scale(DPR, DPR); const g = H * .8, m = Math.min(W, H), grad = (a, b, y0 = 0, y1 = H) => { const q = c.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, a); q.addColorStop(1, b); return q; };
   const hill = (y, a, f, s, ph) => { c.beginPath(); c.moveTo(-10, H + 10); for (let x = -10; x <= W + 20; x += 12) c.lineTo(x, y + Math.sin(x / m * s + ph) * a); c.lineTo(W + 20, H + 10); c.closePath(); c.fillStyle = f; c.fill(); };
   const puff = (x, y, s, f) => { c.fillStyle = f; for (const [a, b, r] of [[-.9, .1, .5], [-.3, -.3, .7], [.45, -.15, .6], [1, .15, .42]]) { disc(c, x + a * s, y + b * s, r * s); c.fill(); } c.fillRect(x - s * .95, y, s * 2, s * .57); disc(c, x - s * .95, y + s * .25, s * .32); c.fill(); disc(c, x + s * 1.05, y + s * .25, s * .32); c.fill(); };
   if (kind === 'meadow') { c.fillStyle = grad('#8fdcff', '#e4f8ff', 0, g); c.fillRect(0, 0, W, H); disc(c, W * .84, H * .2, m * .085, '#ffe15c'); puff(W * .24, H * .2, m * .07, '#fff'); puff(W * .6, H * .13, m * .05, '#fff'); hill(g - m * .2, m * .05, '#a8e08a', 3.1, 1); hill(g - m * .09, m * .035, '#86d06c', 4.2, 3); tree(c, W * .1, g - m * .1, m * .2, '#5dbb58'); tree(c, W * .93, g - m * .08, m * .16, '#4fb06a'); c.fillStyle = grad('#6cc654', '#4da846', g, H); c.fillRect(0, g, W, H); for (let i = 0; i < 16; i++) { const x = (i + .25 + rand(i) * .5) / 16 * W, y = g + m * .04 + ((i * 7 % 16) + rand(i + 40)) / 17 * (H - g - m * .07); c.fillStyle = ['#fff', '#ffe15c', '#ff9ac6'][i % 3]; for (let j = 0; j < 5; j++) { disc(c, x + Math.cos(j * 1.256) * 5, y + Math.sin(j * 1.256) * 5, 3.6); c.fill(); } disc(c, x, y, 3, '#ff9f2e'); } }
@@ -39,7 +39,7 @@ const Catch = {
     else { it.x = s * .8 + Math.random() * (W - s * 1.6); it.y = W < 600 ? 104 : 116; it.v = W < 600 ? 105 : 140; if (first) it.x = this.x; it.fl = this.gy - s * .3 + Math.random() * 10; } this.items.push(it);
   },
   draw(c, dt) {
-    c.drawImage(this.bg, 0, 0, W, H); const open = clamp((T - this.t0) / .7, 0, 1), sp = this.sp, dancing = T < this.dance;
+    lay1(c, this.bg); const open = clamp((T - this.t0) / .7, 0, 1), sp = this.sp, dancing = T < this.dance;
     if (this.kind === 'winter') { if (this.flakes.length < 40) this.flakes.push({ x: Math.random() * W, y: -10, v: 30 + Math.random() * 40, r: 2 + Math.random() * 3 }); this.flakes.forEach(f => { f.y += f.v * dt; if (f.y > H) { f.y = -10; f.x = Math.random() * W; } disc(c, f.x + Math.sin(T + f.v) * 12, f.y, f.r, 'rgba(255,255,255,.9)'); }); }
     if (this.kind === 'sea') for (let i = 0; i < 9; i++) { const y = H - ((T * (24 + i * 6) + i * 131) % (H + 40)); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.55)'; disc(c, W * rand(i + 5) + Math.sin(T * 1.4 + i) * 10, y, 4 + rand(i) * 8); c.stroke(); }
     this.stars.forEach((s, i) => thing(c, 'star', s.x, s.y, 20 + 5 * Math.sin(T * 3 + i), 0, .95));

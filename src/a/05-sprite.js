@@ -4,7 +4,7 @@ function sprite(id, k, src, only, edge = 1, have) {
   const pic = PICS[id], mode = modeOf(id), named = {}; pic.parts.forEach(p => { if (p.n) named[p.n] = p; }); const parts = pic.parts.filter(p => p.d && !named[p.on] && (!only || only(p))), bits = pic.parts.filter(p => p.d && named[p.on] && (!only || only(p)));   // bits lie inside their parent and never stick out
   const cv = newCanvas(Math.ceil((1000 + PAD * 2) * k), Math.ceil((1000 + PAD * 2) * k)), c = cv.getContext('2d'), unit = q => { q.setTransform(k, 0, 0, k, PAD * k, PAD * k); q.lineCap = q.lineJoin = 'round'; }; unit(c);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; parts.forEach(p => p.d.forEach(q => q.p.forEach(a => { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); })));
-  const box = { x0, y0, x1, y1 }, res = { cv, k, pic, mode, box, eyes: only ? [] : pic.eyes || [], h: y1 - y0, w: x1 - x0 };
+  const box = { x0, y0, x1, y1 }, res = { cv, k, pic, mode, box, m: src ? 150 : 50, eyes: only ? [] : pic.eyes || [], h: y1 - y0, w: x1 - x0 };
   if (!src) {
     if (edge) { c.fillStyle = c.strokeStyle = mode === 'dark' ? 'rgba(255,255,255,.22)' : '#fff'; silhouette(c, parts.map(p => [p.d, isLine(p)]), mode === 'dark' ? 34 : 44); }
     drawPic(c, pic, 'ready', { only }); return res;
@@ -50,11 +50,15 @@ function areaColours(sh) {
   const F = []; if (sh.fx) for (let i = 0; i < sh.lab.length; i++) if (sh.fx[i]) { const r = sh.lab[i], q = F[r] = F[r] || [0, 0, 0, 0, 0, 0, 0, 0, 0]; q[(sh.fx[i] - 1) & 7]++; q[8]++; }
   return S4.map((s, r) => s && s[3] * 4 > sh.all[r] * .3 ? hex([s[0] / s[3], s[1] / s[3], s[2] / s[3]]) : null).concat([]).map((v, r) => v || (F[r] && F[r][8] > sh.all[r] * .3 ? mix(COLORS[F[r].indexOf(Math.max(...F[r].slice(0, 8)))], '#ffffff', .3) : null));
 }
+/* the cut-out without the empty sheet around it: scaling empty pixels costs as much as scaling full ones. In picture units; w = the units of the whole sheet */
+function cut(c, s, im = s.cv, w = s.cv.width / s.k) {
+  const f = im.width / w, B = s.box, x = Math.max(0, Math.floor((B.x0 - s.m + PAD) * f)), y = Math.max(0, Math.floor((B.y0 - s.m + PAD) * f)), X = Math.min(im.width, Math.ceil((B.x1 + s.m + PAD) * f)), Y = Math.min(im.height, Math.ceil((B.y1 + s.m + PAD) * f)); if (X > x && Y > y) c.drawImage(im, x, y, X - x, Y - y, x / f - PAD, y / f - PAD, (X - x) / f, (Y - y) / f);
+}
 /* put a cut-out on the screen. x,y = the middle of its feet; h = height in points */
 function putSprite(ctx, s, x, y, h, o = {}) {
   const k = h / s.h, cx = (s.box.x0 + s.box.x1) / 2;
   ctx.save(); ctx.translate(x, y); ctx.rotate(o.rot || 0); ctx.scale((o.flip || 1) * (o.sx || 1), o.sy || 1); ctx.scale(k, k); ctx.translate(-cx, -s.box.y1); if (o.alpha !== undefined) ctx.globalAlpha = o.alpha;
-  ctx.drawImage(s.cv, -PAD, -PAD, s.cv.width / s.k, s.cv.height / s.k); if (s.live) drawLive(ctx, s.live);
+  cut(ctx, s); if (s.live) drawLive(ctx, s.live);
   if (s.eyes.length) drawEyes(ctx, s.pic, { x: (o.lx || 0) * Math.sign(o.flip || 1), y: o.ly || 0, blink: o.blink, glow: s.mode === 'dark' }); ctx.restore();
 }
 /* her drawing if there is enough of it to come alive, otherwise null = the ready one. Missing parts are filled in from the ready one */
