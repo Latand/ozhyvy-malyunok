@@ -16,6 +16,10 @@
 
 - **Drawings.** 12 pictures to trace with a finger, from a kitten and a house to a horizon with the sea and one with a field.
 - **Unicorns.** 12 different ones: winged, baby, shaggy, sea, ballerina, winter, starry and more.
+- **Animals.** Panda, dinosaur, penguin, lion cub, frog, hedgehog, octopus, giraffe.
+- **Fairy tale.** Baby dragon, mermaid, castle, fairy, princess, gnome, knight, firebird.
+- **Vehicles.** Car, steam engine, plane, tractor, robot, balloon.
+- **Treats.** Ice cream, cupcake, watermelon, strawberry, cocoa, cake.
 - **Monsters.** 8 friendly ones.
 - **Colouring pages.** 12 black and white pictures; paint stays inside the lines.
 - **Dark sheet.** 9 pictures drawn with trails of stars, hearts and snowflakes.

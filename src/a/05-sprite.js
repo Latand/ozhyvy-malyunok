@@ -26,7 +26,7 @@ function sprite(id, k, src, only, edge = 1, have) {
   }
   // traced: her tint and her line, and only what is close to the figure
   const painted = hasPaint(sh); let ink = sh.ink; if (only) { const own = new Sheet(id, k, undefined, src.pt, only); own.play(roleOps(sh, src.o, only)); ink = own.ink; }
-  const mine = parts.map(p => [sh.hers(p), isLine(p)]);
+  const mine = parts.filter(p => !(painted && p.no && p.role !== 'sun' && p.role !== 'moon')).map(p => [sh.hers(p), isLine(p)]);
   l.fillStyle = l.strokeStyle = '#000'; silhouette(l, mine, only ? 170 : 118); l.globalCompositeOperation = 'source-in'; l.drawImage(ink, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2);
   if (edge) { c.fillStyle = c.strokeStyle = mode === 'dark' ? 'rgba(255,255,255,.16)' : '#fff'; silhouette(c, mine, mode === 'dark' ? 70 : 78); }
   if (painted) {                                   // only what she painted herself, on white paper
@@ -47,7 +47,8 @@ function areaParts(pic) {
 function areaColours(sh) {
   const n = 125, cv = newCanvas(n, n), c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(sh.pc || sh.ink, PAD * sh.k, PAD * sh.k, 1000 * sh.k, 1000 * sh.k, 0, 0, n, n);
   const im = c.getImageData(0, 0, n, n).data, S4 = []; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const r = sh.lab[(y * 2) * GN + x * 2], i = (y * n + x) * 4; if (im[i + 3] < 200) continue; const s = S4[r] = S4[r] || [0, 0, 0, 0]; s[0] += im[i]; s[1] += im[i + 1]; s[2] += im[i + 2]; s[3]++; }
-  return S4.map((s, r) => s && s[3] * 4 > sh.all[r] * .3 ? hex([s[0] / s[3], s[1] / s[3], s[2] / s[3]]) : null);
+  const F = []; if (sh.fx) for (let i = 0; i < sh.lab.length; i++) if (sh.fx[i]) { const r = sh.lab[i], q = F[r] = F[r] || [0, 0, 0, 0, 0, 0, 0, 0, 0]; q[(sh.fx[i] - 1) & 7]++; q[8]++; }
+  return S4.map((s, r) => s && s[3] * 4 > sh.all[r] * .3 ? hex([s[0] / s[3], s[1] / s[3], s[2] / s[3]]) : null).concat([]).map((v, r) => v || (F[r] && F[r][8] > sh.all[r] * .3 ? mix(COLORS[F[r].indexOf(Math.max(...F[r].slice(0, 8)))], '#ffffff', .3) : null));
 }
 /* put a cut-out on the screen. x,y = the middle of its feet; h = height in points */
 function putSprite(ctx, s, x, y, h, o = {}) {

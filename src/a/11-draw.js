@@ -4,14 +4,14 @@ const Draw = {
   open(id) { if (scr === Draw) { Draw.leave(); scr = null; } this.id = id; go(this); },
   enter() {
     const id = this.id, r = Box.get(id); this.mode = modeOf(id);
-    this.cheerAt = 0; this.stage = this.mode === 'paint' ? 2 : 0; this.lv = []; this.lvAt = 0; this.hinted = 0;     // stage 0: the outline, 1: the small lines, 2: colouring
+    this.cheerAt = 0; this.stage = this.mode === 'paint' || r.o.some(o => o.k) ? 2 : 0; this.lv = []; this.lvAt = 0; this.hinted = 0;     // stage 0: the outline, 1: the small lines, 2: colouring
     this.rec = r; this.sel = null; this.rub = false; this.act = null; this.fin = 0; this.jobs = []; this.shown = r.o.length ? -9 : 0; this.touched = T; this.showed = 0; this.t0 = T; this.lastLift = -9; this.cur = 0; this.look = { x: 0, y: .2 }; this.blinkAt = T + 2; this.sh = null; this.hopAt = 0; this.pend = 0; this.lay();
-    if (this.st() && (r.d || this.sh.st.every(s => s.done))) { this.end(true); if (this.sh.pg) { this.stage = 2; this.lay(); } }
+    if (this.sh.st && (r.d || this.sh.st.every(s => s.done))) { this.end(true); if (this.sh.pg) this.stage = 2; }
   },
   st() { return this.stage === 2 ? null : this.sh.st; },
   /* the outline is ready: from now on she paints */
   colour() {
-    if (this.act) this.lift(this.act); this.jobs.forEach(j => j(1)); this.jobs = []; Snd.pop(9); this.sh.mark(); this.stage = 2; this.changed = true; this.rub = false; if (this.sel === null) this.sel = 6; this.lay(); this.t0 = T; this.touched = T; this.keep();
+    if (this.act) this.lift(this.act); this.jobs.forEach(j => j(1)); this.jobs = []; Snd.pop(9); this.sh.mark(true); this.stage = 2; this.changed = true; this.rub = false; if (this.sel === null) this.sel = 6; this.lay(); this.t0 = T; this.touched = T; this.keep();
   },
   /* a clean sheet; the old drawing stays in the gallery until the new one is there */
   fresh() { const r = this.rec; if (this.act) this.lift(this.act); if (!this.sh.ops.length && r.q) { r.o = r.q; r.q = null; r.d = r.q1 ? 1 : 0; this.sh.ops = r.o; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); this.enter(); return; } r.q1 = r.d; this.jobs = []; r.q = this.sh.ops; r.o = []; r.d = 0; r.pt = 0; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); const s = this.sel; this.enter(); if (this.mode === 'paint') { this.sel = s; this.shown = T; } },
@@ -87,7 +87,7 @@ const Draw = {
   },
   /* are there small lines still to go over? */
   small() { const g = this.sh; return !!g.dn && !g.pg && g.dg < g.dn * .93; },
-  painted() { if (!this.sh.pg) return false; const g = this.sh.got, a = this.sh.all, bg = regions(this.sh.pg).bg; for (let r = 1; r < a.length; r++) if (r !== bg && g[r] > a[r] * .5) return true; return false; },
+  painted() { if (!this.sh.pg) return false; const g = this.sh.got, bg = regions(this.sh.pg).bg; let n = 0; for (let r = 1; r < g.length; r++) if (r !== bg) n += g[r]; return n > 60; },
   /* the hand that shows what to do when nothing happens */
   hand(c) {
     const idle = T - this.touched, s = W < 600 ? 58 : 78; this.goal = null; if (this.act) return;
@@ -136,10 +136,10 @@ const Draw = {
   },
   lift(p) {
     if (!p.ink) return; const o = p.ink; p.ink = null; this.act = null; this.sh.finish(o); this.lastLift = T; this.touched = T;
-    if (o.e && this.stage === 2 && p.len < 8 && p.area !== regions(this.sh.pg).bg) { this.sh.wipe(p.area); this.sh.ops.push({ x: p.area }); }
+    if (o.e && this.stage === 2 && p.len < 8 && T - p.t > .6 && p.area !== regions(this.sh.pg).bg) { this.sh.wipe(p.area); this.sh.ops.push({ x: p.area }); }
     if (o.r !== undefined && !o.e) this.close(o);
     if (this.st()) {
-      this.st().forEach(s => { if (s.done && this.sh.share(s) < .6) s.done = false; });
+      this.st().forEach(s => { if (s.done && (this.sh.share(s) < .6 || (o.e && this.fin && !this.sh.ready(s)))) s.done = false; });
       if (this.fin && !this.st().every(s => s.done)) { this.fin = 0; this.stage = 0; this.rec.d = 0; this.next(); }
       if (this.stage === 1 && o.m && !this.small() && !this.hinted) { this.hinted = 1; Snd.win(); const P = this.P; for (let i = 0; i < 4; i++) Fx.burst(P.x + P.w * (.2 + i * .2), P.y + P.h * .35, 12, null, 260); }
       if (!this.fin) this.pend = T + .4;

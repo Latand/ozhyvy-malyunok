@@ -2,7 +2,11 @@
 const SECT = [
   { name: 'малюнки', bg: '#ffcb45', side: '#f7b21f', ink: '#7a4a00', ids: ['vuhastyk', 'm_kit', 'm_more', 'm_zay', 'm_pes', 'm_dim', 'm_pole', 'm_lys', 'm_ryb', 'm_cher', 'm_met', 'm_sova'], icon: 'vuhastyk', at: [500, 330, 1.45] },
   { name: 'єдинороги', bg: '#c9b3ff', side: '#a98af0', ink: '#43208f', ids: ['u_kryla', 'u_maliuk', 'u_veselka', 'u_puhn', 'u_sonko', 'u_more', 'u_tanok', 'u_zyma', 'u_kit', 'u_kvity', 'u_solod', 'u_zirok'], icon: 'u_kvity', at: [480, 420, 1.1] },
+  { name: 'звірята', bg: '#a8e07a', side: '#7fc552', ink: '#2c5a10', ids: ['z_panda', 'z_dyno', 'z_pingvin', 'z_lev', 'z_zhaba', 'z_izhak', 'z_vosm', 'z_zhyraf'], icon: 'z_panda', at: [430, 380, 1.4] },
+  { name: 'казка', bg: '#8fd0ff', side: '#5fb0ee', ink: '#0f4577', ids: ['f_drakon', 'f_rusalka', 'f_zamok', 'f_feya', 'f_prynts', 'f_hnom', 'f_lytsar', 'f_zhar'], icon: 'f_drakon', at: [480, 400, 1.3] },
   { name: 'монстрики', bg: '#4fd3b6', side: '#2fb89a', ink: '#04503f', ids: ['k_puh', 'k_rog', 'k_zhel', 'k_try', 'k_kryl', 'k_dovg', 'k_top', 'k_hmar'], icon: 'k_kryl', at: [500, 470, 1.05] },
+  { name: 'машинки', bg: '#ffae7a', side: '#f58a4a', ink: '#7a2d00', ids: ['t_avto', 't_potyah', 't_litak', 't_traktor', 't_robot', 't_kulya'], icon: 't_avto', at: [500, 480, 1.05] },
+  { name: 'смаколики', bg: '#ffd0e4', side: '#fba6c9', ink: '#8a1f52', ids: ['s_moroz', 's_keks', 's_kavun', 's_polun', 's_kakao', 's_tort'], icon: 's_moroz', at: [500, 420, 1.15] },
   { name: 'розмальовки', bg: '#ff93b4', side: '#f26f98', ink: '#7a1638', ids: ['r_kit', 'r_zay', 'r_obriy', 'r_lyal', 'r_vovk', 'r_pes', 'r_dim', 'r_ved', 'r_slon', 'r_yed', 'r_kyt', 'r_rak'], icon: 'r_ved', at: [500, 400, 1.2], half: 1 },
   { name: 'темний екран', bg: '#2c2166', side: '#1c1448', ink: '#ffe88a', ids: ['n_1', 'n_zirka', 'n_obriy', 'n_2', 'n_3', 'n_misyats', 'n_4', 'n_5', 'n_6'], icon: 'n_zirka', at: [500, 480, .92] },
 ];
