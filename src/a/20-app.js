@@ -8,7 +8,7 @@ function go(s, keep) {
 /* if drawing stays slow, the sheet gets a little coarser: 2, 1.5, 1.2 points of the screen */
 const Pace = { cap: 2, n: 0, s: 0, ms: 0, see(ms) { const d = ms - this.ms; this.ms = ms; if (scr !== Draw || document.hidden) { this.n = this.s = 0; return; } if (Draw.act && d < 400) { this.n++; this.s += d; } if (this.n > 150) { const av = this.s / this.n; if (av < 26 || DPR < 1.25) this.n = this.s = 0; else if (!ptrs.size && T - Draw.touched > 1.5) { this.cap = DPR > 1.5 ? 1.5 : 1.2; this.n = this.s = 0; fit(); } } } };
 function fit() {
-  const w = Math.max(280, self.innerWidth), h = Math.max(240, self.innerHeight), d = Math.min(Pace.cap, self.devicePixelRatio || 1); if (w === W && h === H && d === DPR) return; W = w; H = h; DPR = d; main.width = Math.round(W * DPR); main.height = Math.round(H * DPR); main.style.width = W + 'px'; main.style.height = H + 'px';
+  const w = Math.max(280, self.innerWidth), h = Math.max(240, self.innerHeight), d = Tempo.force || Math.min(Pace.cap, self.devicePixelRatio || 1); if (w === W && h === H && d === DPR) return; W = w; H = h; DPR = d; main.width = Math.round(W * DPR); main.height = Math.round(H * DPR); main.style.width = W + 'px'; main.style.height = H + 'px';
   free(...Object.values(Gallery.pics)); Gallery.pics = {}; for (const k in thingCache) delete thingCache[k]; if (scr && scr.resize) scr.resize(); if (scr === Chooser) Chooser.pic = null;
 }
 function frame(ms) {
@@ -46,7 +46,7 @@ function redraw() { Gallery.pics = {}; Chooser.pic = null; for (const o of [thin
 function start(keep) {
   Draw.recall(); main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); Box.load(); Box.changed = id => Gallery.forget(id);
   if (keep && keep.sect >= 0) Gallery.sect = keep.sect % SECT.length; go(Gallery); if (keep && keep.draw && PICS[keep.draw]) { Draw.id = keep.draw; go(Draw); }
-  try { const [h, more] = decodeURIComponent((self.location && self.location.hash || '').slice(1)).split(','); if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (more === 'tempo') Tempo.start(); } } catch (e) { /* a strange address opens the gallery */ }      // address#m_zay opens the bunny
+  try { const [h, more] = decodeURIComponent((self.location && self.location.hash || '').slice(1)).split(','); if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (/^(tempo|many2?)$/.test(more)) { Tempo.many = more !== 'tempo'; Tempo.dpr = more === 'many2' ? 2 : 0; Tempo.start(); } } } catch (e) { /* a strange address opens the gallery */ }      // address#m_zay opens the bunny
   main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);
   main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY); }, { passive: false });
   for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); if (n === 'touchend') Snd.on(); if (n === 'touchstart' || n === 'touchmove') prune(e); }, { passive: false });
