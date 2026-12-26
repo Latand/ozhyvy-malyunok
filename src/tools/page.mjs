@@ -15,4 +15,4 @@ const N = page(ART, hook), P = page(SITE, hook), clash = '<script>const S = 1, W
 const jobs = [['artifact page, host answers', { html: N, claude: { hot: { snapshot() {}, ready: f => f({}) }, use: async () => null } }], ['artifact page, host never answers', { html: N, claude: hung }], ['artifact page, names clash with the host', { html: N.replace('<head>', '<head>' + clash) }], ['artifact page, frame has no size at first', { html: N, grow: 1 }],
   ['site page, plain web address', { html: P }], ['site page, storage closed (opaque address)', { html: P, url: 'about:blank' }], ['site page, opened as a file', { html: P, url: 'file:///home/user/index.html' }]];
 if (old) { const O = fs.readFileSync(old, 'utf8'); jobs.push(['OLD page, host never answers', { html: O, claude: hung }], ['OLD page, names clash with the host', { html: O.replace('<head>', '<head>' + clash) }], ['OLD page, frame has no size at first', { html: O, grow: 1 }]); }
-await Promise.all(jobs.map(j => one(...j))); process.exit(0);
+const [pa, of] = (process.env.PART || '0/1').split('/').map(Number); await Promise.all(jobs.filter((_, i) => i % of === pa).map(j => one(...j))); process.exit(0);

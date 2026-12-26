@@ -5,8 +5,10 @@ function go(s, keep) {
   free(still); still = null; if (!keep && scr) try { const s0 = newCanvas(main.width, main.height); s0.getContext('2d').drawImage(main, 0, 0); still = s0; stillT = T; } catch (e) { /* no fade */ }
   try { if (scr && scr.leave) scr.leave(); } catch (e) { console.error(e); } scr = s; Fx.a = []; pressed = ''; for (const p of ptrs.values()) p.dead = 1; s.btns = []; s.enter();
 }
+/* if drawing stays slow, the sheet gets a little coarser: 2, 1.5, 1.2 points of the screen */
+const Pace = { cap: 2, n: 0, s: 0, ms: 0, see(ms) { const d = ms - this.ms; this.ms = ms; if (scr !== Draw || document.hidden) { this.n = this.s = 0; return; } if (Draw.act && d < 400) { this.n++; this.s += d; } if (this.n > 150) { const av = this.s / this.n; if (av < 26 || DPR < 1.25) this.n = this.s = 0; else if (!ptrs.size && T - Draw.touched > 1.5) { this.cap = DPR > 1.5 ? 1.5 : 1.2; this.n = this.s = 0; fit(); } } } };
 function fit() {
-  const w = Math.max(280, self.innerWidth), h = Math.max(240, self.innerHeight), d = Math.min(2, self.devicePixelRatio || 1); if (w === W && h === H && d === DPR) return; W = w; H = h; DPR = d; main.width = Math.round(W * DPR); main.height = Math.round(H * DPR); main.style.width = W + 'px'; main.style.height = H + 'px';
+  const w = Math.max(280, self.innerWidth), h = Math.max(240, self.innerHeight), d = Math.min(Pace.cap, self.devicePixelRatio || 1); if (w === W && h === H && d === DPR) return; W = w; H = h; DPR = d; main.width = Math.round(W * DPR); main.height = Math.round(H * DPR); main.style.width = W + 'px'; main.style.height = H + 'px';
   free(...Object.values(Gallery.pics)); Gallery.pics = {}; for (const k in thingCache) delete thingCache[k]; if (scr && scr.resize) scr.resize(); if (scr === Chooser) Chooser.pic = null;
 }
 function frame(ms) {
@@ -16,7 +18,8 @@ function frame(ms) {
 let bad = 0, seen = 0;
 function loop(ms) {
   if (ms - seen > 400) { seen = ms; if (self.innerWidth !== W || self.innerHeight !== H) { if (loop.w === self.innerWidth && loop.h === self.innerHeight) fit(); loop.w = self.innerWidth; loop.h = self.innerHeight; } }   // a frame that changes size without saying so
-  try { frame(ms); bad = 0; if (!self.ozOn) { self.ozOn = 1; const m = document.getElementById('msg'); if (m && m.remove) m.remove(); } } catch (e) { if (++bad === 6 && self.ozFail) { self.ozOn = 0; const m = document.createElement('div'); m.id = 'msg'; if (document.body && !document.getElementById('msg')) document.body.appendChild(m); self.ozFail(e); } console.error(e); main.width = main.width; if (scr !== Gallery) { try { go(Gallery); } catch (q) { scr = Gallery; Gallery.enter(); } } } self.requestAnimationFrame(loop); }
+  if (scr === Draw && !ptrs.size && !Tempo.on && !Fx.a.length && !still && Draw.calm() && (loop.odd = !loop.odd)) { self.requestAnimationFrame(loop); return; }
+  Pace.see(ms); try { frame(ms); bad = 0; if (!self.ozOn) { self.ozOn = 1; const m = document.getElementById('msg'); if (m && m.remove) m.remove(); } } catch (e) { if (++bad === 6 && self.ozFail) { self.ozOn = 0; const m = document.createElement('div'); m.id = 'msg'; if (document.body && !document.getElementById('msg')) document.body.appendChild(m); self.ozFail(e); } console.error(e); main.width = main.width; if (scr !== Gallery) { try { go(Gallery); } catch (q) { scr = Gallery; Gallery.enter(); } } } self.requestAnimationFrame(loop); }
 
 /* --- fingers --- */
 const pos = e => { const r = main.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -24,7 +27,7 @@ function down(e) {
   if (e.button) return; e.preventDefault(); Snd.on(); const q = pos(e), p = { id: e.pointerId, x: q.x, y: q.y, x0: q.x, y0: q.y, t: T, type: e.pointerType, alone: ptrs.size === 0 };
   try { main.setPointerCapture(e.pointerId); } catch (z) { /* fine without */ } if (!p.alone) for (const o of ptrs.values()) o.alone = false; ptrs.set(e.pointerId, p);
   if (scr === Draw && Draw.act) { scr.down(p); return; }
-  const b = (scr.btns || []).find(b => Math.hypot(b.x - q.x, b.y - q.y) < b.r); if (b && !b.off && !(scr === Draw && T - Draw.lastLift < .4)) { p.btn = b; pressed = b.x + ',' + b.y; return; }
+  const b = (scr.btns || []).find(b => Math.hypot(b.x - q.x, b.y - q.y) < b.r); if (b && !b.off && !(scr === Draw && T - Draw.lastLift < (b.q ? .12 : .4))) { p.btn = b; pressed = b.x + ',' + b.y; return; }
   if (b && !b.off) { p.dead = 1; return; } scr.down(p);
 }
 function move(e) {
@@ -41,12 +44,13 @@ function prune(e) { if (!e.touches) return; const a = [...ptrs.values()].filter(
 function redraw() { Gallery.pics = {}; Chooser.pic = null; for (const o of [thingCache, stampCache, tiles, wets, icons]) for (const k in o) delete o[k]; for (const [p, r] of MASKS.splice(0)) delete p._mk[r]; if (scr === Draw) Draw.resize(); else if (scr !== Gallery && scr !== Chooser) go(scr); }
 
 function start(keep) {
-  main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); Box.load(); Box.changed = id => Gallery.forget(id);
+  Draw.recall(); main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); Box.load(); Box.changed = id => Gallery.forget(id);
   if (keep && keep.sect >= 0) Gallery.sect = keep.sect % SECT.length; go(Gallery); if (keep && keep.draw && PICS[keep.draw]) { Draw.id = keep.draw; go(Draw); }
   try { const [h, more] = decodeURIComponent((self.location && self.location.hash || '').slice(1)).split(','); if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (more === 'tempo') Tempo.start(); } } catch (e) { /* a strange address opens the gallery */ }      // address#m_zay opens the bunny
   main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);
   main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY); }, { passive: false });
   for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); if (n === 'touchend') Snd.on(); if (n === 'touchstart' || n === 'touchmove') prune(e); }, { passive: false });
+  self.addEventListener('keydown', e => { if (scr !== Draw || !(e.ctrlKey || e.metaKey)) return; const k = (e.key || '').toLowerCase(), z = k === 'z' || k === 'я'; if (z && !e.shiftKey) { e.preventDefault(); Draw.undo(); } else if ((z && e.shiftKey) || k === 'y' || k === 'н') { e.preventDefault(); Draw.redo(); } });
   let f1, f2; self.addEventListener('resize', () => { clearTimeout(f1); clearTimeout(f2); f1 = setTimeout(fit, 120); f2 = setTimeout(fit, 600); }); main.addEventListener('contextrestored', redraw); document.addEventListener('visibilitychange', () => { if (document.hidden) { for (const id of [...ptrs.keys()]) lost({ pointerId: id }); if (scr === Draw) Draw.keep(); Box.push(); Snd.close(); } }); self.addEventListener('pagehide', () => { if (scr === Draw) { if (Draw.act) Draw.lift(Draw.act); Draw.keep(); } Box.push(); });
   self.requestAnimationFrame(loop); Box.cloud();
 }
