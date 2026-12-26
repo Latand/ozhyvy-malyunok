@@ -9,7 +9,7 @@ function sprite(id, k, src, only, edge = 1, have) {
     if (edge) { c.fillStyle = c.strokeStyle = mode === 'dark' ? 'rgba(255,255,255,.22)' : '#fff'; silhouette(c, parts.map(p => [p.d, isLine(p)]), mode === 'dark' ? 34 : 44); }
     drawPic(c, pic, 'ready', { only }); return res;
   }
-  const sh = have || new Sheet(id, k, undefined, src.pt).play(src.o), done = () => { free(lay); if (!have) sh.free(); return res; };
+  const sh = have || new Sheet(id, k, undefined, src.pt).load(src.o, Views.of(id, src.o)).catchUp(), done = () => { free(lay); if (!have) sh.free(); return res; };
   const lay = newCanvas(cv.width, cv.height), l = lay.getContext('2d'); unit(l);
   if (mode === 'paint') {
     const rg = regions(pic), own = areaParts(pic);
@@ -58,7 +58,7 @@ function putSprite(ctx, s, x, y, h, o = {}) {
   if (s.eyes.length) drawEyes(ctx, s.pic, { x: (o.lx || 0) * Math.sign(o.flip || 1), y: o.ly || 0, blink: o.blink, glow: s.mode === 'dark' }); ctx.restore();
 }
 /* her drawing if there is enough of it to come alive, otherwise null = the ready one. Missing parts are filled in from the ready one */
-function mineOf(id) { const s = Box.shown(id); if (!s) return null; if (s.d || modeOf(id) === 'paint') return s; const q = new Sheet(id, .1, undefined, s.pt).play(s.o), ok = q.st.some(v => v.done); q.free(); return ok ? s : null; }
+function mineOf(id) { const s = Box.shown(id); if (!s) return null; if (s.d || modeOf(id) === 'paint') return s; const q = new Sheet(id, .1, undefined, s.pt).load(s.o), ok = q.st.some(v => v.done); q.free(); return ok ? s : null; }
 /* creatures she has finished, newest first */
 const herOnes = not => Object.keys(Box.s).filter(id => id !== not && PICS[id] && (PICS[id].eyes || []).length && (Box.shown(id) || {}).d).sort((a, b) => Box.s[b].t - Box.s[a].t);
 

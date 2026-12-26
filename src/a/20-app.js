@@ -22,6 +22,7 @@ let bad = 0, seen = 0;
 function loop(ms) {
   if (ms - seen > 400) { seen = ms; if (self.innerWidth !== W || self.innerHeight !== H) { if (loop.w === self.innerWidth && loop.h === self.innerHeight) fit(); loop.w = self.innerWidth; loop.h = self.innerHeight; } }   // a frame that changes size without saying so
   Pace.see(ms); if (scr === Draw && !ptrs.size && !Fx.a.length && !still && Draw.calm() && Pace.wait(ms)) { self.requestAnimationFrame(loop); return; }
+  if (scr === Gallery || scr === Chooser) Views.tick(ms); else Views.pace(ms);
   try { frame(ms); bad = 0; Pace.full = !(scr === Draw && Draw.part); if (Pace.full) Pace.at = ms; if (!self.ozOn) { self.ozOn = 1; const m = document.getElementById('msg'); if (m && m.remove) m.remove(); } } catch (e) { if (++bad === 6 && self.ozFail) { self.ozOn = 0; const m = document.createElement('div'); m.id = 'msg'; if (document.body && !document.getElementById('msg')) document.body.appendChild(m); self.ozFail(e); } console.error(e); main.width = main.width; if (scr !== Gallery) { try { go(Gallery); } catch (q) { scr = Gallery; Gallery.enter(); } } } self.requestAnimationFrame(loop); }
 
 /* --- fingers --- */
@@ -44,11 +45,11 @@ function lost(e) { const p = ptrs.get(e.pointerId); if (!p) return; ptrs.delete(
 function prune(e) { if (!e.touches) return; const a = [...ptrs.values()].filter(p => p.type !== 'mouse'); a.slice(0, Math.max(0, a.length - e.touches.length)).forEach(p => lost({ pointerId: p.id })); if (e.touches.length === 1 && a.length > 1) a[a.length - 1].alone = true; }
 
 /* the browser threw the pictures away (long time in the background): make them again from the strokes */
-function redraw() { Gallery.pics = {}; Chooser.pic = null; for (const o of [thingCache, stampCache, tiles, wets, icons]) for (const k in o) delete o[k]; for (const [p, r] of MASKS.splice(0)) delete p._mk[r]; if (scr === Draw) Draw.resize(); else if (scr !== Gallery && scr !== Chooser) go(scr); }
+function redraw() { Views.L = []; Views.job = null; Gallery.pics = {}; Chooser.pic = null; for (const o of [thingCache, stampCache, tiles, wets, icons]) for (const k in o) delete o[k]; for (const [p, r] of MASKS.splice(0)) delete p._mk[r]; if (scr === Draw) Draw.resize(); else if (scr !== Gallery && scr !== Chooser) go(scr); }
 
 function start(keep) {
   const hash = (() => { try { return decodeURIComponent((self.location && self.location.hash || '').slice(1)).split(','); } catch (e) { return []; } })(), test = /^(tempo|many2?)$/.test(hash[1]); Box.off = test;
-  Draw.recall(); main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); if (!test) Box.load(); Box.changed = id => Gallery.forget(id);
+  Draw.recall(); main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); if (!test) { Box.load(); Views.open(); } Box.changed = id => Gallery.forget(id);
   if (keep && keep.sect >= 0) Gallery.sect = keep.sect % SECT.length; go(Gallery); if (keep && keep.draw && PICS[keep.draw]) { Draw.id = keep.draw; go(Draw); }
   const [h, more] = hash; if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (test) { Tempo.many = more !== 'tempo'; Tempo.dpr = more === 'many2' ? 2 : 0; Tempo.start(); } } if (hash.includes('lag')) Lag.start();      // address#m_zay opens the bunny
   main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);

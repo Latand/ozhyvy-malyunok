@@ -52,7 +52,7 @@ const KEY1 = 'ozhyvy-1:', KEY = 'ozhyvy-2:', Box = {
     for (const id of ids) { const t = Box.s[id].t, v = Box.pack(Box.s[id]); if (last || !Box.idb) Box.here(id, v); if (Box.idb) Box.there(id, v, t); }
   },
   there(id, v, t) {
-    const fail = () => { if (!Box.here(id, v)) { Box.wait.add(id); Box.later(5000); } };
+    const fail = () => { Views.clear(); if (!Box.here(id, v)) { Box.wait.add(id); Box.later(5000); } };
     try { const x = Box.idb.transaction('pic', 'readwrite'); x.objectStore('pic').put({ id, v, t }); x.oncomplete = () => { Box.safe[id] = t; try { const s = localStorage.getItem(KEY + id); if (s && +(/^\{"t":(\d+)/.exec(s) || [0, 0])[1] <= t) localStorage.removeItem(KEY + id); } catch (e) { /* it can stay */ } }; x.onabort = x.onerror = fail; } catch (e) { fail(); }
   },
   /* into localStorage. If it is full, the old copies go of the pictures that the database is known to hold as they are now */

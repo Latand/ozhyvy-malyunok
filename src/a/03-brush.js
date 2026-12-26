@@ -83,7 +83,8 @@ const brushFill = (t, b, c) => { const C = CO(c); return b === 2 ? tileOf(t, 'ch
 /* Paint that lives: glitter twinkles, bubbles rise, neon breathes. fx: a grid that remembers which brush lies where */
 const LIVE = new Set([4, 5, 6, 7, 8, 10]), FXN = 420, FXP = Array.from({ length: FXN }, (_, i) => [((i * .61803) % 1) * 1000, (i + .5) / FXN * 1000, brnd(i * 3.3), brnd(i * 7.7)]);
 const liveOf = (fx, sh) => { if (!fx) return []; const bg = sh ? regions(sh.pg).bg : -1; const out = []; FXP.forEach(([x, y, a, b]) => { const v = fx[Math.floor(y / 4) * 250 + Math.floor(x / 4)]; if (v && LIVE.has((v - 1) >> 3) && (!sh || sh.lab[Math.floor(y / 4) * 250 + Math.floor(x / 4)] !== bg)) out.push([x, y, a, b, (v - 1) >> 3, (v - 1) & 7]); }); return out; };
-function drawLive(c, L, T) {
+const drawLive = (c, L, at) => liveAt(c, L, at === undefined ? T : at);
+function liveAt(c, L, T) {
   if (!L.length) return; c.save();
   for (const [x, y, a, b, k, col] of L) {
     const q = (T * (.45 + a * .5) + b * 7) % 1, up = Math.sin(q * Math.PI);

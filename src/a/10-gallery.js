@@ -17,14 +17,17 @@ const colB = () => H < 480 ? 124 : W < 600 ? 68 : 100, tall = () => W < 600 && H
 
 const PALE = '#9d93c4', PALEN = '#b9a9ff';                    // lines of a sheet that is still to be drawn
 /* picture of a sheet, px device pixels wide */
-function sheetPic(id, px, draft) {
-  const cv = newCanvas(px, px), c = cv.getContext('2d'), m = modeOf(id), k = px / 1040, d = draft && Box.get(id).o.length ? { ...Box.get(id), pt: Box.get(id).pt || 1.5 } : Box.shown(id); c.setTransform(k, 0, 0, k, 20 * k, 20 * k); c.lineCap = c.lineJoin = 'round';
-  let sh = null; if (d) { sh = new Sheet(id, k, undefined, d.pt); sh.play(d.o); }
+const drawnOf = (id, draft) => { const d = draft && Box.get(id).o.length ? { ...Box.get(id), pt: Box.get(id).pt || 1.5 } : Box.shown(id); return d && d.o.length ? d : null; };
+function sheetPic(id, px, draft, blank) {
+  const cv = newCanvas(px, px), c = cv.getContext('2d'), m = modeOf(id), k = px / 1040, d = blank ? null : drawnOf(id, draft); c.setTransform(k, 0, 0, k, 20 * k, 20 * k); c.lineCap = c.lineJoin = 'round';
+  let sh = null; if (d) { sh = new Sheet(id, k, undefined, d.pt); sh.load(d.o, Views.of(id, d.o)).catchUp(); }
   const put = i => c.drawImage(i, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2);
   if (m === 'paint') { if (sh) put(sh.ink); c.drawImage(lineSheet(PICS[id], Math.round(1000 * k)), 0, 0, 1000, 1000); }
   else { if (!d || !d.d) { const l = lineSheet(PICS[id], Math.round(1000 * k), m === 'dark' ? PALEN : PALE, null, true); c.drawImage(l, 0, 0, 1000, 1000); free(l); } const own = sh && hasPaint(sh), t = d && d.d && !own; if (own) { put(sh.pc); drawLive(c, liveOf(sh.fx)); } if (t) { sh.whole1 = true; sh.tints(c, null, 1); } if (sh) put(sh.ink); if (t) sh.tints(c, null, 2); }
   drawEyes(c, PICS[id], { glow: m === 'dark' }); if (sh) sh.free(); return cv;
 }
+/* her drawing is on its way: pale lines and three dots */
+function coming(c, im, x, y, w, dark) { c.save(); c.globalAlpha *= .45; c.drawImage(im, x, y, w, w); c.restore(); for (let i = 0; i < 3; i++) disc(c, x + w / 2 + (i - 1) * w * .09, y + w / 2 - Math.max(0, Math.sin(T * 5 - i * .8)) * w * .05, w * .026, ['#ff5b9d', '#ffc531', '#2f9bff'][i]); }
 const Gallery = {
   sect: 0, sy: SECT.map(() => 0), v: 0, ty: 0, pics: {}, blink: 0,
   enter() { this.btns = []; this.t0 = T; this.v = 0; },
@@ -46,11 +49,11 @@ const Gallery = {
     S.ids.forEach((id, i) => {
       const r = this.rect(i, L); if (r.y > H || r.y + r.h < 0) return; const a = back((T - this.t0) * 3.4 - i * .09); if (a <= 0) return;
       const dark = modeOf(id) === 'dark', px = Math.round(r.w * DPR), key = id + '|' + px;
-      if (!this.pics[key] && made < 1) { made++; try { this.pics[key] = sheetPic(id, px); } catch (e) { console.error(e); this.pics[key] = newCanvas(1, 1); } }
+      if (!this.pics[key] && made < 1) { try { const q = Views.pic(id, px); if (q) { made++; this.pics[key] = q; } else if (!this.pics['-' + key]) { made++; this.pics['-' + key] = sheetPic(id, px, false, true); } } catch (e) { console.error(e); this.pics[key] = newCanvas(1, 1); } }
       c.save(); c.translate(r.x + r.w / 2, r.y + r.h / 2); const pr = this.press === i ? .96 : 1; c.scale(a * pr, a * pr); c.translate(-r.w / 2, -r.h / 2);
       rbox(c, 0, 5, r.w, r.h, 18); c.fillStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(90,30,40,.16)'; c.fill(); rbox(c, 0, 0, r.w, r.h, 18); c.fillStyle = dark ? NIGHT : PAPER; c.fill();
       if (dark) { c.lineWidth = 2; c.strokeStyle = '#5a49b8'; c.stroke(); }
-      if (this.pics[key]) c.drawImage(this.pics[key], 0, 0, r.w, r.w);
+      if (this.pics[key]) c.drawImage(this.pics[key], 0, 0, r.w, r.w); else if (this.pics['-' + key]) coming(c, this.pics['-' + key], 0, 0, r.w, dark);
       if (i === first && this.pics[key] && T % 2.6 < .16) { c.save(); c.scale(r.w / 1040, r.w / 1040); c.translate(20, 20); const m = PICS[id].eyes || []; c.fillStyle = dark ? NIGHT : PAPER; m.forEach(e => disc(c, e.x, e.y, e.r * 1.2, c.fillStyle)); drawEyes(c, PICS[id], { blink: 1, glow: 0 }); c.restore(); }
       word(c, PICS[id].name, r.w / 2, r.w + (r.h - r.w) * .36, W < 600 ? 17 : 21, dark ? '#ffe88a' : '#4a3a63', 'center', r.w - 14); c.restore();
     });
@@ -81,7 +84,7 @@ const Gallery = {
 /* One sheet in the middle, a joystick and a pencil under it. */
 const Chooser = {
   open(id, from) { this.id = id; this.from = from; go(this, true); },
-  enter() { this.t0 = T; this.wob = 0; this.pic = null; },
+  enter() { this.t0 = T; this.wob = 0; this.pic = null; this.stale = false; Views.fetch(this.id); for (const i of herOnes(this.id).slice(0, 2)) Views.fetch(i); },
   place() {
     const side = H < 480, b = Math.min(W < 600 ? 92 : 112, H * .26); let s, x, y; if (side) { s = Math.min(H - 40, W * .5); x = W / 2 - (s + 30 + b) / 2; y = (H - s) / 2; } else { s = Math.min(W - 48, H - b - 118, 520); x = (W - s) / 2; y = (H - s - b - 66) / 2; }
     const B = side ? [[x + s + 30 + b / 2, H / 2 - b * .75], [x + s + 30 + b / 2, H / 2 + b * .85]] : [[W / 2 - b * .72, y + s + 34 + b / 2], [W / 2 + b * .72, y + s + 34 + b / 2]]; return { s, x, y, b, B };
@@ -89,7 +92,7 @@ const Chooser = {
   draw(c, dt) {
     const Q = this.place(), a = ease((T - this.t0) * 4), f = this.from || { x: Q.x, y: Q.y, w: Q.s }; Gallery.draw(c, 0); c.fillStyle = `rgba(38,20,70,${.86 * a})`; c.fillRect(0, 0, W, H);
     const id = this.id, dark = modeOf(id) === 'dark', x = f.x + (Q.x - f.x) * a, y = f.y + (Q.y - f.y) * a, s = f.w + (Q.s - f.w) * a;
-    rbox(c, x, y, s, s, 24); c.fillStyle = dark ? NIGHT : PAPER; c.fill(); if (!this.pic || this.pw !== Q.s) { this.pw = Q.s; free(this.pic); this.pic = sheetPic(id, Math.round(Math.min(Q.s, 520) * DPR), true); } c.drawImage(this.pic, x, y, s, s);
+    rbox(c, x, y, s, s, 24); c.fillStyle = dark ? NIGHT : PAPER; c.fill(); if (!this.pic || this.stale || this.pw !== Q.s) { this.stale = false; const q = Views.pic(id, Math.round(Math.min(Q.s, 520) * DPR), true); if (q) { this.pw = Q.s; free(this.pic); this.pic = q; } } if (this.pic) c.drawImage(this.pic, x, y, s, s); else { const g = Object.keys(Gallery.pics).find(k => k.startsWith(id + '|')) || Object.keys(Gallery.pics).find(k => k.startsWith('-' + id + '|')); if (!g) Gallery.pics['-' + id + '|300'] = sheetPic(id, 300, false, true); else if (g[0] !== '-') c.drawImage(Gallery.pics[g], x, y, s, s); else coming(c, Gallery.pics[g], x, y, s, dark); }
     this.btns = Q.B.map((q, i) => ({ x: q[0], y: q[1], r: Q.b / 2, id: i ? 'pen' : 'joy', off: T - this.t0 < .6, tap: () => i ? Draw.open(id) : playIt(id) }));
     this.btns.forEach((b, i) => { const k = back((T - this.t0) * 4 - .5 - i * .3), h = this.wob > T ? Math.abs(Math.sin((this.wob - T) * 12)) * 14 : 0; if (k > 0) { c.save(); c.translate(b.x, b.y - h); c.scale(k, k); roundBtn(c, 0, 0, Q.b, b.id, pressed === b.x + ',' + b.y); word(c, i ? 'малювати' : 'грати', 0, Q.b / 2 + 17, W < 600 ? 18 : 21, '#fff'); c.restore(); } });
   },

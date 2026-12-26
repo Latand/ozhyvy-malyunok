@@ -15,13 +15,17 @@ const Draw = {
     if (this.act) this.lift(this.act); this.jobs.forEach(j => j(1)); this.jobs = []; Snd.pop(9); this.step(); this.sh.mark(true); this.stage = 2; this.changed = true; this.rub = false; if (this.sel === null) this.sel = 6; this.lay(); this.t0 = T; this.touched = T; this.keep();
   },
   /* a clean sheet; the old drawing stays in the gallery until the new one is there */
-  fresh() { const r = this.rec; if (this.act) this.lift(this.act); if (!this.sh.ops.length && r.q) { r.o = r.q; r.q = null; r.d = r.q1 ? 1 : 0; this.sh.ops = r.o; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); this.enter(); return; } r.q1 = r.d; this.jobs = []; r.q = this.sh.ops; r.o = []; r.d = 0; r.pt = 0; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); const s = this.sel; this.enter(); if (this.mode === 'paint') { this.sel = s; this.shown = T; } },
-  leave() { this.past = []; this.next2 = []; if (this.act) this.lift(this.act); this.jobs.forEach(j => j(1)); this.jobs = []; this.settle(true); this.keep(); Box.flush(); Gallery.forget(this.id); this.sh.free(); free(this.top, this.pale, this.bold); this.pale = this.bold = this.sh = this.top = null; },
+  fresh() { const r = this.rec; if (this.act) this.lift(this.act); if (!this.sh.ops.length && r.q) { r.o = r.q; r.q = null; r.d = r.q1 ? 1 : 0; this.sh.ops = r.o; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); this.enter(); return; } r.q1 = r.d; this.jobs = []; this.shelve(); r.q = this.sh.ops; r.o = []; r.d = 0; r.pt = 0; this.sh.free(); this.sh = null; Box.save(this.id); Snd.pop(2); const s = this.sel; this.enter(); if (this.mode === 'paint') { this.sel = s; this.shown = T; } },
+  leave() { this.past = []; this.next2 = []; if (this.act) this.lift(this.act); this.jobs.forEach(j => j(1)); this.jobs = []; this.settle(true); this.keep(); Box.flush(); Gallery.forget(this.id); this.shelve(); this.sh.free(); free(this.top, this.pale, this.bold); this.pale = this.bold = this.sh = this.top = null; },
+  /* the painted layers go into a view, so that nothing has to be painted again */
+  shelve() { const g = this.sh; if (this.nx) { this.nx.free(); this.nx = null; return; } if (g && !g.todo && g.ink) Views.keep(this.id, g); },
+  /* she starts to change the drawing while its finer copy is still being painted: this one is good enough */
+  settled() { if (this.nx) { this.nx.free(); this.nx = null; this.sh.soft = true; } },
   keep() { if (!this.sh) return; const r = this.rec; if (r.o === this.sh.ops && !this.changed) return; r.o = this.sh.ops; this.changed = false; if (!r.o.length && !r.q && !r.t) return; Box.save(this.id); },
   lay() {
     const cw = colW(), g = W < 600 ? 6 : 12; const strip = this.stage === 2 && tall() ? 118 : 0; this.P = { x: cw + g, y: g, w: W - cw - g * 2, h: H - g * 2 - strip }; const P = this.P, u = Math.min(P.w, P.h) * .985 / 1000; this.u = u; this.ox = P.x + P.w / 2 - 500 * u; this.oy = P.y + P.h / 2 - 500 * u;
-    const box = { x: (P.x - this.ox) / u, y: (P.y - this.oy) / u, w: P.w / u, h: P.h / u }, ops = this.sh ? this.sh.ops : this.rec.o, was = this.sh && this.sh.st ? this.sh.st.map(s => s.done) : []; if (this.sh) this.sh.free(); free(this.top); this.rec.pt = Math.max(1 / u, this.rec.pt || 0);
-    this.sh = new Sheet(this.id, u * DPR, box, this.rec.pt); this.sh.play(ops); if (this.sh.ops.length === ops.length) this.sh.ops = ops.slice(); was.forEach((d, i) => { if (d) this.sh.st[i].done = true; }); this.rec.o = this.sh.ops;
+    const box = { x: (P.x - this.ox) / u, y: (P.y - this.oy) / u, w: P.w / u, h: P.h / u }, ops = this.sh ? this.sh.ops : this.rec.o, was = this.sh && this.sh.st ? this.sh.st.map(s => s.done) : []; if (this.sh) { this.sh.flush(); this.shelve(); this.sh.free(); } free(this.top); this.rec.pt = Math.max(1 / u, this.rec.pt || 0);
+    this.sh = new Sheet(this.id, u * DPR, box, this.rec.pt); { const v = Views.of(this.id, ops); if (v && this.sh.fits(v) && !v.soft) this.sh.load(ops, v); else if (Views.cheap(ops)) this.sh.play(ops); else { this.sh.load(ops, v); if (v) this.nx = new Sheet(this.id, u * DPR, box, this.rec.pt).load(ops); } this.hurry = 0; } if (this.sh.ops.length === ops.length) this.sh.ops = ops.slice(); was.forEach((d, i) => { if (d) this.sh.st[i].done = true; }); this.rec.o = this.sh.ops;
     this.top = this.mode === 'paint' ? lineSheet(PICS[this.id], Math.round(1000 * u * DPR)) : null; this.lv = liveOf(this.sh.fx);
     const small = W < 600 || H < 600; this.wid = (this.stage === 2 ? (small ? 32 : 42) : this.mode === 'dark' ? Math.min(34, Math.max(16, 1000 * u * .055)) : Math.min(small ? 14 : 18, 1000 * u * .03)) / u;
     // eight round things and the rubber
@@ -36,7 +40,7 @@ const Draw = {
   /* --- picture --- */
   draw(c, dt) {
     const S = SECT[sectOf(this.id)], P = this.P, sh = this.sh, m = this.mode, dark = m === 'dark', pic = PICS[this.id], B = sh.box;
-    this.jobs = this.jobs.filter(j => !j()); if (this.pend && T > this.pend && !this.act) { this.pend = 0; this.settle(); }
+    this.paints(); this.jobs = this.jobs.filter(j => !j()); if (this.pend && T > this.pend && !this.act) { this.pend = 0; this.settle(); }
     sh.flush(); this.part = this.quick(c, dark, pic, dt); if (this.part) return; if (!this.busy) this.clock += dt;
     c.fillStyle = S.bg; c.fillRect(0, 0, W, H); c.fillStyle = S.side; c.fillRect(0, 0, colW(), H);
     rbox(c, P.x, P.y + 4, P.w, P.h, 22); c.fillStyle = 'rgba(60,10,40,.2)'; c.fill(); rbox(c, P.x, P.y, P.w, P.h, 22); c.fillStyle = dark ? NIGHT : PAPER; c.fill(); c.save(); c.clip();
@@ -46,6 +50,11 @@ const Draw = {
     this.sheet(c, m, dark); this.look2(dt, pic); this.face(c, pic, dark); c.restore();
     this.palette(c); if (this.rub && this.act && this.act.ink) this.ring(c);
     this.hand(c); this.buttons(c); if (this.pan) { this.btns = []; this.drawPanel(c); } Fx.draw(c, dt);
+  },
+  /* a full drawing is painted a little in every frame */
+  paints() {
+    const g = this.nx || this.sh; if (!g.todo) return; if (!g.work(this.hurry ? 28 : 9, Math.ceil(Views.quota))) return; if (!this.nx) { this.sh.soft = false; this.lvAt = 0; return; }
+    const n = this.nx, s = this.sh; [n.ink, s.ink, n.c, s.c, n.pc, s.pc] = [s.ink, n.ink, s.c, n.c, s.pc, n.pc]; n.free(); this.nx = null; s.soft = false; s.touch(0, 0, s.ink.width, s.ink.height);
   },
   /* paint, small effects, ink and lines, in picture units; s = only this part of it */
   sheet(c, m, dark, s) {
@@ -60,7 +69,7 @@ const Draw = {
   joyBox(j = W < 600 ? 84 : 104) { const y = this.P.y + this.P.h; return this.stage < 2 && H >= 480 ? [W - j * 2 - 50, y - j - 46, W, y] : [W - j - 34, y - j * (this.stage < 2 ? 2 : 1) - 54, W, y]; },
   /* she is drawing now, or has just lifted the finger: nothing else on the sheet moves, so the finger gets all the time */
   quick(c, dark, pic, dt) {
-    const a = this.act, sh = this.sh, P = this.P, joy = this.fin || this.cheerAt, busy = this.busy = !!a || T - this.touched < 1.2;
+    const a = this.act, sh = this.sh, P = this.P, joy = this.fin || this.cheerAt, busy = this.busy = !!a || !!sh.todo || !!this.nx || T - this.touched < 1.2;
     const key = [busy, this.stage, this.cur, this.fin, this.cheerAt, W, H, DPR, this.sel === null, !!this.pan, sh.st ? sh.st.filter(v => v.done).length : 0].join(), same = key === this.qkey && sh === this.qsh; this.qkey = key; this.qsh = sh;
     const pal = [this.sel, this.rub, this.br, this.cust, this.last.join(), this.pslot, this.pbr].join(), but = [sh.ops.length > 0, this.next2.length > 0, this.size, this.seen(), pressed, this.fin ? T > this.fin + .9 : this.stage === 2 && this.painted()].join(), pal0 = this.qpal, but0 = this.qbut; this.qpal = pal; this.qbut = but;
     if (!busy || !same || still || this.pan || (this.sel === null && !this.rub) || (joy && T - joy < 2) || T - this.t0 < 1.3 || (this.shown > 0 && T - this.shown < 1)) { sh.dirt = null; this.qfx = null; this.qrub = null; this.eyeN = 0; this.eyed = null; return false; }
@@ -174,15 +183,17 @@ const Draw = {
   /* --- back and forward: every action is remembered as the list of strokes before it --- */
   list() { const a = this.sh.ops.slice(); if (this.sh.st) a.done = this.sh.st.map(v => v.done); return a; },
   step() {                                         // called before something changes
+    this.settled();
     this.jobs = this.jobs.filter(j => !j(1)); const at = this.list(); this.past.push(at); if (this.past.length > 60) this.past.shift(); this.next2 = []; if (this.stage === 2) this.sh.shoot(at);
   },
   /* the whole drawing again from its strokes, with marks for the last steps, so that the next steps back are quick */
   replay(at) {
+    this.settled();
     const g = this.sh, L = this.past, n = L.length; let k = n; while (k > 0 && k > n - 12 && L[k - 1].some(o => o.k || o.r !== undefined) && L[k - 1].every((o, i) => o === (L[k] || at)[i])) k--; if (this.mode === 'line' || this.mode === 'dark') while (k < n && !L[k].some(o => o.k)) k++;
     g.ops = []; g.reset(); let from = k < n ? L[k] : at; g.play(from); for (let i = k; i < n; i++) { g.shoot(L[i]); const to = L[i + 1] || at; g.play(to.slice(from.length)); from = to; }
   },
   undo() {
-    if (this.act) { this.act.dead = 1; this.lift(this.act); } this.jobs = this.jobs.filter(j => !j(1)); this.jobs = []; const g = this.sh, now = this.list(); if (!now.length && !this.past.length) return;
+    if (this.act) { this.act.dead = 1; this.lift(this.act); } this.jobs = this.jobs.filter(j => !j(1)); this.jobs = []; this.settled(); const g = this.sh, now = this.list(); if (!now.length && !this.past.length) return;
     if (!this.past.length) { const b = []; now.forEach((o, i) => { if (o.p && !o.g && !o.l || o.k) b.push(i); }); for (const i of b.slice(-13)) this.past.push(now.slice(0, i)); }       // an old drawing: every stroke is a step
     const at = this.past.pop(); this.next2.push(now); if (now.some(o => o.k) !== at.some(o => o.k) || !g.rewind(at, true)) this.replay(at); this.put(at); Snd.pop(1);
   },
@@ -202,6 +213,7 @@ const Draw = {
     if (!this.act) this.start(p);
   },
   start(p) {
+    if (this.sh.todo) { this.hurry = 1; return; }
     const col = this.stage === 2; if (this.sel === null) this.pick(this.mode === 'dark' && !col ? 0 : Math.floor(((T * 5 / .75) % 8.4)) % 8); this.step(); this.act = p; p.len = 0; p.away = 0; p.mv = T; this.pend = 0; this.pslot = -1; const [x, y] = this.U(p), o = {}; if (this.mode === 'dark' && !col) o.b = this.sel === 9 ? 0 : this.sel; else o.c = this.hue(); o.w = Math.round(this.wid);
     if (this.rub) { this.jobs = this.jobs.filter(j => !j(1)); delete o.b; delete o.c; o.e = 1; o.w = Math.round(this.wid2()); if (col && this.mode !== 'paint') o.z = 1; p.area = col ? this.sh.area(x, y) : 0; }
     else if (col) { o.r = this.sh.near(x, y, Math.max(16 / this.u, 20)); p.here = this.sh.area(x, y); p.hit = 0; p.out = p.here === regions(this.sh.pg).bg || o.r !== p.here || (this.sh.all[p.here] * 16 * this.u * this.u > 1600 && this.sh.edge(x, y, 6 / this.u, o.r)); if (this.br) o.t = this.br; o.w = Math.round(this.wid * BWIDE[this.br] * [.45, 1, 1.75][this.size]); }
