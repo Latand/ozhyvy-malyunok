@@ -14,6 +14,7 @@
 ## What is inside
 
 - **Drawings.** 12 pictures to trace with a finger, from a kitten and a house to a horizon with the sea and one with a field.
+- **Unicorns.** 12 different ones: winged, baby, shaggy, sea, ballerina, winter, starry and more.
 - **Monsters.** 8 friendly ones.
 - **Colouring pages.** 12 black and white pictures; paint stays inside the lines.
 - **Dark sheet.** 9 pictures drawn with trails of stars, hearts and snowflakes.

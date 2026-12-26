@@ -30,7 +30,7 @@ const Draw = {
     c.fillStyle = S.bg; c.fillRect(0, 0, W, H); c.fillStyle = S.side; c.fillRect(0, 0, colW(), H);
     rbox(c, P.x, P.y + 4, P.w, P.h, 22); c.fillStyle = 'rgba(60,10,40,.2)'; c.fill(); rbox(c, P.x, P.y, P.w, P.h, 22); c.fillStyle = dark ? NIGHT : PAPER; c.fill(); c.save(); c.clip();
     // hop of joy
-    c.translate(this.ox, this.oy); c.scale(this.u, this.u); let hop = 0, sq = 1; const joy = this.fin || this.cheerAt; if (joy) { const t = (T - joy - .6) % 3.2; if (T > joy + .6 && t < 1.1) { const q = t < .55 ? t / .55 : (t - .55) / .55; hop = Math.sin(q * Math.PI) * (t < .55 ? 110 : 55); sq = 1 + Math.sin(q * Math.PI) * .05; if (this.act) { hop = 0; sq = 1; } } }
+    c.translate(this.ox, this.oy); c.scale(this.u, this.u); let hop = 0, sq = 1; const up = Math.min(110, Math.max(24, (pic._top === undefined ? pic._top = Math.min(...pic.parts.filter(p => p.d && !p.on).map(p => bounds(p.d)[1])) : pic._top) - B.y - 24)); const joy = this.fin || this.cheerAt; if (joy) { const t = (T - joy - .6) % 3.2; if (T > joy + .6 && t < 1.1) { const q = t < .55 ? t / .55 : (t - .55) / .55; hop = Math.sin(q * Math.PI) * (t < .55 ? up : up / 2); sq = 1 + Math.sin(q * Math.PI) * .05; if (this.act) { hop = 0; sq = 1; } } }
     c.translate(500, 960 - hop); c.scale(2 - sq, sq); c.translate(-500, -960);
     if (this.under) { c.globalAlpha = clamp((T - this.fin) / .6, 0, 1); c.drawImage(this.under, B.x, B.y, B.w, B.h); c.globalAlpha = 1; }
     if (m !== 'paint' && !this.fin) this.guides(c, dark);
@@ -42,9 +42,9 @@ const Draw = {
   /* the drawing to trace, in solid lines: all of it pale, the part to draw now strong, a light runs along it to show the way */
   guides(c, dark) {
     const sh = this.sh, pt = 1 / this.u, pic = PICS[this.id], px = Math.round(1000 * this.u * DPR), eyes = (pic.eyes || []).length, a = this.shown < 0 ? 1 : this.shown ? clamp((T - this.shown) / .7, 0, 1) : 0; if (!a && eyes) return;
-    if (!this.pale || this.pale.width !== px) { free(this.pale); this.pale = lineSheet(pic, px, dark ? PALEN : PALE, p => !p.s); }   // nose, mouth, fur: what is not traced
-    c.lineCap = 'round'; const line = r => { const n = Math.max(2, Math.floor(r.p.length * (a || 1))); c.beginPath(); for (let i = 0; i < n; i++) i ? c.lineTo(r.p[i][0], r.p[i][1]) : c.moveTo(r.p[i][0], r.p[i][1]); c.stroke(); };
-    c.globalAlpha = a ? .5 * a : .3; c.drawImage(this.pale, 0, 0, 1000, 1000); c.globalAlpha = 1;
+    if (!this.pale || this.pale.width !== px) { free(this.pale); this.pale = lineSheet(pic, px, dark ? PALEN : PALE, p => !p.s, false, null, .55); }   // nose, mouth, fur: what is not traced
+    c.lineCap = c.lineJoin = 'round'; const line = r => { const n = Math.max(2, Math.floor(r.p.length * (a || 1))); c.beginPath(); for (let i = 0; i < n; i++) i ? c.lineTo(r.p[i][0], r.p[i][1]) : c.moveTo(r.p[i][0], r.p[i][1]); c.stroke(); };
+    c.globalAlpha = a ? .55 * a : .3; c.drawImage(this.pale, 0, 0, 1000, 1000); c.globalAlpha = 1;
     sh.st.forEach((s, i) => { if (s.done) return; const on = a && i === this.cur; if (on) { c.strokeStyle = dark ? 'rgba(255,255,255,.16)' : 'rgba(120,100,190,.16)'; c.lineWidth = 20 * pt; s.runs.forEach(line); } c.globalAlpha = a ? 1 : .45; c.lineWidth = (on ? 5 : 3) * pt; c.strokeStyle = on ? (dark ? '#ffffff' : '#6f5bd0') : dark ? 'rgba(185,169,255,.6)' : 'rgba(150,138,198,.75)'; s.runs.forEach(line); c.globalAlpha = 1; });
     const s = sh.st[this.cur]; if (a >= 1 && s && !s.done && !this.act) { const all = s.runs.reduce((n, r) => n + r.p.length, 0), q = (T * 42) % (all + 26); let k = q; for (const r of s.runs) { if (k < r.p.length) { for (let j = 0; j < 7; j++) { const v = r.p[Math.floor(k) - j * 2]; if (v) disc(c, v[0], v[1], (7.5 - j) * pt, `rgba(255,${dark ? 240 : 170},${dark ? 150 : 40},${.95 - j * .13})`); } break; } k -= r.p.length; } }
   },

@@ -4,7 +4,7 @@
 const COLORS = ['#ff3b3b', '#ff8a1f', '#ffc400', '#3ec44b', '#2b9cff', '#8a4dff', '#ff5fb0', '#8a5a33'];
 const GLOW = ['#ffe14d', '#ff6fb5', '#9be8ff', '#c79bff', '#5ff0d0', '#fff2b8', '#7dff6b', '#ff9a4d'];   // star heart flake flower bubble moon neon rainbow
 const SOFT = ['#ff9d9d', '#ffc48f', '#ffe27a', '#9ee1a5', '#95cdff', '#c4a6ff', '#ffafd7', '#e3b284'], GLOWFILL = ['#5a35b8', '#8f2f73', '#2a5f9e', '#5b3aa8', '#1f7a78', '#4a4ab0', '#1f6f5a', '#6a35a8'];
-const modeOf = id => id[0] === 'n' ? 'dark' : id[0] === 'r' ? 'paint' : 'line';
+const modeOf = id => PICS[id] && PICS[id].mode || (id[0] === 'n' ? 'dark' : id[0] === 'r' ? 'paint' : 'line');   // a picture may say itself: mode 'line', 'paint' or 'dark'
 const rand = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 const PAD = 60, GN = 250;                          // grid for "how much of the area is painted": 4 units a cell
 
@@ -83,7 +83,8 @@ class Sheet {
     } else if (o.b === undefined) { c.strokeStyle = COLORS[o.c]; line(c, o.w); }
     else if (isLineBrush(o.b)) {
       const col = o.b === 7 ? `hsl(${(o._l * .5) % 360} 100% 65%)` : GLOW[o.b];
-      const cap = !i || end ? 'round' : 'butt'; c.lineCap = cap; c.globalCompositeOperation = 'destination-over'; c.globalAlpha = .2; c.strokeStyle = col; line(c, o.w * 1.7); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; line(c, o.w * .8); c.strokeStyle = mix(col[0] === '#' ? col : '#ffffff', '#ffffff', .75); line(c, o.w * .2); c.lineCap = 'round';
+      c.lineCap = !i || end ? 'round' : 'butt'; c.globalCompositeOperation = 'destination-over'; c.globalAlpha = .2; c.strokeStyle = col; line(c, o.w * 1.7); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.lineCap = 'round'; line(c, o.w * .8); c.strokeStyle = mix(col[0] === '#' ? col : '#ffffff', '#ffffff', .75);
+      if (i > 1) { const j = i * 2, z = i > 2 ? [(p[j - 6] + p[j - 4]) / 2, (p[j - 5] + p[j - 3]) / 2] : [p[j - 4], p[j - 3]]; c.lineWidth = o.w * .2; c.beginPath(); c.moveTo(z[0], z[1]); c.quadraticCurveTo(p[j - 4], p[j - 3], m0[0], m0[1]); c.stroke(); } line(c, o.w * .2);   // the bright core of the piece before, which the new piece has just covered
     } else if (!end) {                             // stamps along the way
       const gap = o.w * .92, put = (x, y) => { const n = o._k++, s = o.w * (1.02 + rand(n + p[0]) * .3), im = stamp(o.b, 64); c.save(); c.translate(x, y); c.rotate((rand(n * 3 + p[1]) - .5) * .7); c.drawImage(im, -s, -s, s * 2, s * 2); c.restore(); };
       if (!i) { put(X, Y); o._n = gap; } else { let d = o._n; while (d <= len) { put(ax + (X - ax) * d / len, ay + (Y - ay) * d / len); d += gap; } o._n = d - len; }
@@ -170,11 +171,11 @@ class Sheet {
   tints(ctx, only, phase) {
     const lum = h => { const [r, g, b] = rgb(h); return r * .3 + g * .59 + b * .11; }, dark = this.mode === 'dark', P = this.pic, T = [], has = new Set(P.parts.map(p => p.n).filter(Boolean)); ctx.lineCap = ctx.lineJoin = 'round';
     if (!P._late) P._late = new Set(P.parts.filter(p => p.d && !p.s && !p.on && !P.parts.some(q => q.i > p.i && q.s && q.d && !isLine(q) && p.d.some(c => c.p.some((v, k) => k % 4 === 0 && inPoly(q.d, v))))).map(p => p.i));   // nothing traced lies over these
-    const small = p => !!(P._late.has(p.i) && !(p.role === 'sun' && p.no) && (p.keep || p.solid || p.no || isLine(p) || (b => Math.hypot(b[2] - b[0], b[3] - b[1]) < 330)(bounds(p.d))));
+    const small = p => !!(P._late.has(p.i) && !(p.role === 'sun' && p.no) && !(p.keep && !p.solid) && (p.solid || p.no || isLine(p) || (b => Math.hypot(b[2] - b[0], b[3] - b[1]) < 330)(bounds(p.d))));
     /* a detail in the colours of the part it lies on: lighter stays lighter, darker stays darker */
     const detail = (p, ub, uf) => {
       const closed = !isLine(p); if (p.solid) { trail(ctx, p.d); ctx.fillStyle = dark ? '#fff' : p.f && lum(p.f) > 60 ? p.f : DARKLINE; ctx.fill(); return; }
-      const [pr, pg, pb] = p.f ? rgb(p.f) : [0, 0, 0], own = p.keep || p.no || (!dark && !p.on && pr > 190 && pr - pg > 90 && pb > 90 && pr > pb), lite = p.f && lum(p.f) >= (uf ? lum(uf) : 170), f = p.f && (own ? p.f : lite ? mix(ub, '#ffffff', dark ? .3 : .62) : mix(ub, darker(ub, .8), .38));
+      const [pr, pg, pb] = p.f ? rgb(p.f) : [0, 0, 0], own = p.keep || p.no || (!dark && !p.on && pr > 190 && pr - pg > 90 && pb > 90 && pr > pb), lite = p.f && lum(p.f) >= (uf ? lum(uf) : 170), f = p.f && (own ? p.f : lite ? mix(ub, '#ffffff', dark ? .3 : .62) : mix(ub, darker(ub, .8), .3));
       if (closed && f) volume(ctx, p.d, f, p.keep ? p.f2 : 0, !p.keep || p.no);
       if (!p.no) { const w = p.w || (closed ? p.on ? 0 : 9 : 9), hot = p.ln && !p.f && (([a, b, c]) => a > 190 && a - b > 70 && c > 70 && a > c)(rgb(p.ln)), col = own || hot ? p.ln || (p.f ? darker(p.f, .56) : DARKLINE) : dark ? '#ffffff' : p.f ? darker(ub, .6) : lum(p.ln || DARKLINE) < 90 ? DARKLINE : lum(p.ln) > 205 ? mix(ub, '#ffffff', .6) : darker(ub, .5); if (w) { if (!closed && p.tap) { ctx.fillStyle = col; taper(ctx, p.d, w, p.tap); } else { ctx.lineWidth = w; ctx.strokeStyle = col; trail(ctx, p.d); ctx.stroke(); } } }
     };
@@ -193,8 +194,8 @@ class Sheet {
 function inPoly(d, q) { let r = false; for (const c of d) { if (!c.z) continue; const P = c.p; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > q[1]) !== (P[j][1] > q[1]) && q[0] < (P[j][0] - P[i][0]) * (q[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) r = !r; } return r; }
 
 /* the lines of a sheet on a clear ground, to lie over the paint. ink(p): only the lines of these parts */
-function lineSheet(pic, px, col, ink, thin, only) {
-  const cv = newCanvas(px, px), c = cv.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#fff'; c.fillRect(0, 0, px, px); c.scale(px / 1000, px / 1000); drawPic(c, pic, 'lines', { line: '#000000', ink, thin, only });
+function lineSheet(pic, px, col, ink, thin, only, kw) {
+  const cv = newCanvas(px, px), c = cv.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#fff'; c.fillRect(0, 0, px, px); c.scale(px / 1000, px / 1000); drawPic(c, pic, 'lines', { line: '#000000', ink, thin, only, kw });
   const im = c.getImageData(0, 0, px, px), a = im.data, [r, g, b] = rgb(col || DARKLINE);
   for (let i = 0; i < a.length; i += 4) { a[i + 3] = 255 - a[i + 1] < 40 ? 0 : Math.min(255, (255 - a[i + 1]) * 1.15); a[i] = r; a[i + 1] = g; a[i + 2] = b; }
   c.putImageData(im, 0, 0); const out = newCanvas(px, px); out.getContext('2d').drawImage(cv, 0, 0); free(cv); return out;

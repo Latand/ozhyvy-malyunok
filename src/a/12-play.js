@@ -19,7 +19,7 @@ const drawX = (c, b) => roundBtn(c, b.x, b.y, b.b, 'x', pressed === b.x + ',' + 
 /* which kind of play a picture has. mine: straight from the drawing screen */
 function playIt(id) { const p = PICS[id].play, s = p === 'house' ? House : p === 'sea' || p === 'field' || p === 'night' ? Horizon : Catch; s.id = id; Snd.pop(8); go(s); }
 const kindOf = id => { const p = PICS[id].play, m = modeOf(id); return m === 'dark' ? 'night' : p === 'swim' ? 'sea' : p === 'fly' ? 'sky' : id[0] === 'k' ? 'candy' : ['meadow', 'winter'][(id.charCodeAt(2) + id.length) % 2]; };
-const SIDE = new Set(['m_pes', 'm_ryb', 'm_lys', 'm_cher', 'r_kit', 'r_pes', 'r_slon', 'r_yed', 'r_kyt', 'k_dovg']);
+const SIDE = new Set(['m_pes', 'm_ryb', 'm_lys', 'm_cher', 'r_kit', 'r_pes', 'r_slon', 'r_yed', 'r_kyt', 'k_dovg']), isSide = id => SIDE.has(id) || !!PICS[id].side;
 
 const Catch = {
   leave() { free(this.bg, this.sp && this.sp.cv, ...(this.pals || []).map(p => p.s.cv)); this.bg = this.sp = null; this.pals = []; },
@@ -45,7 +45,7 @@ const Catch = {
     this.stars.forEach((s, i) => thing(c, 'star', s.x, s.y, 20 + 5 * Math.sin(T * 3 + i), 0, .95));
     // where to go
     const top = this.free ? 0 : 0, sp0 = W < 600 ? 330 : 560; let tx = this.x, ty = this.y; if (this.touch && !dancing) { tx = this.touch.x; ty = this.free ? this.touch.y - (this.touch.type === 'mouse' ? 0 : 56) : this.gy; } else if (this.goal && !dancing) { tx = this.goal[0]; ty = this.free ? this.goal[1] : this.gy; if (Math.hypot(tx - this.x, this.free ? ty - this.y : 0) < 12 || T > this.goal[2]) this.goal = null; } else if (this.free) ty = this.y + Math.sin(T * 1.7) * 14 * dt * 6;
-    const lim = this.w * .3; tx = clamp(tx, lim, W - lim); if (this.free) ty = clamp(ty, this.h * .42, H - this.h * .4); const dx = tx - this.x, dy = this.free ? ty - this.y : 0, d = Math.hypot(dx, dy); let mv = 0; if (d > (this.touch ? 10 : this.goal ? 6 : .01)) { mv = Math.min(d, Math.min(sp0, d * 7) * dt); this.x += dx / d * mv; this.y += dy / d * mv; } const v = dt ? dx / (d || 1) * mv / dt : 0; this.vx += (v - this.vx) * Math.min(1, dt * 10); if (Math.abs(this.vx) > 40 && SIDE.has(this.id)) this.face = (this.vx > 0) === (this.id !== 'k_dovg') ? 1 : -1; this.ff = (this.ff === undefined ? 1 : this.ff) + (this.face - (this.ff === undefined ? 1 : this.ff)) * Math.min(1, dt * 14);
+    const lim = this.w * .3; tx = clamp(tx, lim, W - lim); if (this.free) ty = clamp(ty, this.h * .42, H - this.h * .4); const dx = tx - this.x, dy = this.free ? ty - this.y : 0, d = Math.hypot(dx, dy); let mv = 0; if (d > (this.touch ? 10 : this.goal ? 6 : .01)) { mv = Math.min(d, Math.min(sp0, d * 7) * dt); this.x += dx / d * mv; this.y += dy / d * mv; } const v = dt ? dx / (d || 1) * mv / dt : 0; this.vx += (v - this.vx) * Math.min(1, dt * 10); if (Math.abs(this.vx) > 40 && isSide(this.id)) this.face = (this.vx > 0) === (this.id !== 'k_dovg') ? 1 : -1; this.ff = (this.ff === undefined ? 1 : this.ff) + (this.face - (this.ff === undefined ? 1 : this.ff)) * Math.min(1, dt * 14);
     if (this.z > 0 || this.vy) { this.vy -= 1900 * dt; this.z += this.vy * dt; if (this.z <= 0) { this.z = 0; this.vy = 0; this.sq = T; } }
     this.hist.unshift([this.x, this.y, this.z, T]); if (this.hist.length > 240) this.hist.pop();
     // treats

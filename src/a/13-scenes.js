@@ -3,7 +3,7 @@ const House = {
   leave() { free(this.bg, this.sp && this.sp.cv, ...(this.holes || []).map(q => q.s && q.s.cv)); this.bg = this.sp = this.holes = null; },
   enter() { this.src = mineOf(this.id); this.t0 = T; this.last = T; this.party = 0; this.end = 0; this.who = 0; this.lay(true); },
   lay(first) {
-    this.bg = scenery('meadow'); const pic = PICS[this.id]; if (first) this.sp = sprite(this.id, clamp(Math.min(H * .84, W * 1.02) / 1000 * DPR, .3, 1.2), this.src);
+    this.bg = scenery('meadow'); const pic = PICS[this.id]; if (first) { const s = this.sp = sprite(this.id, clamp(Math.min(H * .84, W * 1.02) / 1000 * DPR, .3, 1.2), this.src), q = pic.door, z = s.k, im = s.cv.getContext('2d').getImageData(Math.round((q[0] - q[2] * .3 + PAD) * z), Math.round((q[1] + q[3] * .36 + PAD) * z), 1, 1).data; this.leaf = this.src && im[3] > 200 ? hex([im[0], im[1], im[2]]) : null; }
     const sp = this.sp; this.h = Math.min(H * .84, (W - 16) * sp.h / sp.w); this.k = this.h / sp.h; this.y = H * .955; this.x0 = W / 2 - (sp.box.x0 + sp.box.x1) / 2 * this.k; this.y0 = this.y - sp.box.y1 * this.k;
     const old = this.holes; this.holes = [...pic.wins.map(w => [...w, 0]), [...pic.door, 1]].map((q, i) => ({ x: this.x0 + q[0] * this.k, y: this.y0 + q[1] * this.k, w: q[2] * this.k, h: q[3] * this.k, door: q[4], round: !q[4] && i === 2, open: !first && old ? old[i].open : 0, a: !first && old ? old[i].a : 0, s: !first && old ? old[i].s : null }));
   },
@@ -17,7 +17,7 @@ const House = {
       const inn = -(this.src ? 14 : 8) * this.k; c.save(); this.shape(c, q, inn); c.fillStyle = '#4a2f6b'; c.fill(); c.clip(); const g = c.createRadialGradient(q.x, q.y, 2, q.x, q.y, q.h * .8); g.addColorStop(0, '#ffe9a0'); g.addColorStop(1, '#ff9f4a'); c.fillStyle = g; c.globalAlpha = q.a; c.fillRect(q.x - q.w, q.y - q.h, q.w * 2, q.h * 2); c.globalAlpha = 1;
       if (q.s) { const s = q.s, hh = q.door ? Math.min(q.h * .92, q.w * .96 * s.h / s.w) : q.w * 1.02 * s.h / s.w, y = q.door ? q.y + q.h / 2 : q.y - q.h * .44 + hh, hop = party ? Math.abs(Math.sin(T * 8 + i)) * q.h * .1 : 0; putSprite(c, s, q.x + Math.sin(T * 2 + i) * q.w * .03, y + (1 - back(q.a)) * hh - hop, hh, { rot: Math.sin(T * (party ? 8 : 2.4) + i) * .05, blink: (T + i * .9) % 2.9 < .13 ? 1 : 0, lx: Math.sin(T * .8 + i) }); }
       c.restore();
-      if (q.door) { c.save(); c.fillStyle = darker(PICS[this.id].leaf || '#3fb5a8', .25); const w = q.w * (1 - q.a) + q.w * .12; rbox(c, q.x - q.w / 2 - w * q.a * .9, q.y - q.h / 2, Math.max(4, w), q.h, 5); c.fill(); c.restore(); }
+      if (q.door) { c.save(); c.fillStyle = darker(this.leaf || PICS[this.id].leaf || '#3fb5a8', .25); const w = q.w * (1 - q.a) + q.w * .12; rbox(c, q.x - q.w / 2 - w * q.a * .9, q.y - q.h / 2, Math.max(4, w), q.h, 5); c.fill(); c.restore(); }
     }); c.restore();
     this.btns = [xBtn()]; drawX(c, this.btns[0]); if (party && Math.random() < dt * 5) Fx.rain(W, 6); Fx.draw(c, dt);
     if (this.end && T > this.end) { this.end = 0; this.holes.forEach(q => { q.open = 0; }); this.last = T; }
@@ -75,6 +75,7 @@ const Horizon = {
     if (!paper) line();
     this.flowers.forEach(f => { const q = back((T - f.t) * 2.5); if (q <= 0) return; c.strokeStyle = dim('#2f8a3f'); c.lineWidth = f.s * .12; c.lineCap = 'round'; c.beginPath(); c.moveTo(f.x, f.y); c.lineTo(f.x, f.y - f.s * .8 * q); c.stroke(); thing(c, 'flower', f.x, f.y - f.s * .9 * q, f.s * q, Math.sin(T * 1.6 + f.x) * .15); });
     if (modeOf(this.id) === 'line') boat();
+    if (this.sp.fish) { const B = this.sp.fish.box, bw = (B.x1 - B.x0) * this.k, q = (T - this.t0) * .05 + .2; this.put(c, 'fish', q % 1 * (W + bw * 2) - bw, HY + (H - HY) * .72 + Math.sin(T * 1.3) * 7, 1, 1, Math.sin(T * 1.7) * .05); }
     this.fish = this.fish.filter(f => { const q = (T - f.t) / 1.1; if (q > 1) { return false; } const x = f.x + (q - .5) * 90 * f.d, yy = f.y - Math.sin(q * Math.PI) * 105; c.save(); c.translate(x, yy); c.scale(f.d, 1); thing(c, 'fish', 0, 0, 58, (q - .5) * 2); c.restore(); return true; });
     this.btns = [xBtn()]; drawX(c, this.btns[0]); Fx.draw(c, dt);
     if (!this.touch && !this.moved && T - this.t0 > 2.6) { const q = ((T - this.t0 - 2.6) % 2.8) / 2; if (q < 1.15) thing(c, 'hand', this.sx + 8, this.sy + 30 + ease(q) * H * .3, W < 600 ? 64 : 84, 0, clamp((1.15 - q) * 6, 0, 1)); }

@@ -95,10 +95,10 @@ function drawPic(ctx, pic, style = 'ready', o = {}) {
       if (p.no) return; const w = p.w || (line ? 9 : sub ? 0 : 13); if (!w) return;
       if (line && p.tap) { ctx.fillStyle = col; taper(ctx, p.d, w, p.tap); } else outline(ctx, p.d, col, w);
     } else {
-      if (p.no) return; const col = o.line || DARKLINE, w = p.solid ? 5 : line ? Math.min(10, p.w || 9) : sub ? 8 : p.s || !o.thin ? 13 : 9, show = !o.ink || o.ink(p);
+      if (p.no) return; const col = o.line || DARKLINE, w = p.solid ? 5 : line ? Math.min(10, p.w || 9) : sub ? 8 : p.s || !o.thin ? 13 : 9, kw = o.kw || 1, show = !o.ink || o.ink(p);
       if (!line) { trail(ctx, p.d); ctx.fillStyle = p.solid && show ? col : '#ffffff'; ctx.fill(); }
       if (K.length) { ctx.save(); trail(ctx, p.d); ctx.clip(); K.forEach(q => one(q, true)); ctx.restore(); }
-      if (!show) return; if (line && p.tap) { ctx.fillStyle = col; taper(ctx, p.d, w * 1.15, p.tap); } else { ctx.strokeStyle = col; ctx.lineWidth = w; trail(ctx, p.d); ctx.stroke(); }
+      if (!show) return; if (line && p.tap) { ctx.fillStyle = col; taper(ctx, p.d, w * 1.15 * kw, p.tap); } else { ctx.strokeStyle = col; ctx.lineWidth = w * kw; trail(ctx, p.d); ctx.stroke(); }
     }
   };
   for (const p of pic.parts) if (!(p.on && has.has(p.on)) && !(o.only && !o.only(p))) one(p, false);
@@ -110,7 +110,12 @@ function drawEyes(ctx, pic, o = {}) {
     const { x, y, r } = e, ry = r * (e.k || 1.18), ink = o.glow ? '#fff' : '#2a1c3d';
     ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
     if (o.glow) { const g = ctx.createRadialGradient(x, y, r * .8, x, y, r * 1.6); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, 7); ctx.fill(); }
-    if (b > .85 || e.shut) { ctx.fillStyle = ink; taper(ctx, [{ p: arcPts(x, y - r * .3, r * .95, r * .8, 12, 168) }], Math.max(9, r * .26)); }
+    if (e.t === 'joy') { ctx.fillStyle = ink; taper(ctx, [{ p: arcPts(x, y + r * .5, r, r * 1.05, 195, 345) }], Math.max(10, r * .3)); }                      // laughing: two little arches
+    else if (e.t === 'bead' && !(b > .85 || e.shut)) {                                                                                                      // one dark shiny bead, no white
+      const h = ry * (1 - b * .8), px = x + lx * r * .1, py = y + ly * r * .1, g = ctx.createLinearGradient(0, y - h, 0, y + h); g.addColorStop(0, '#1c1030'); g.addColorStop(.55, '#1c1030'); g.addColorStop(1, e.c || '#5a3f8c'); if (o.glow) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(x, y, r * 1.18, h * 1.16, 0, 0, 7); ctx.fill(); }
+      ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, r, h, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(px + r * .3, py - h * .36, r * .3, r * .34, .3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(px - r * .34, py + h * .34, r * .15, 0, 7); ctx.fill();
+    }
+    else if (b > .85 || e.shut) { ctx.fillStyle = ink; taper(ctx, [{ p: arcPts(x, y - r * .3, r * .95, r * .8, 12, 168) }], Math.max(9, r * .26)); }
     else {
       const h = ry * (1 - b * .8); ctx.beginPath(); ctx.ellipse(x, y, r, h, 0, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.save(); ctx.clip();
       const px = x + lx * r * .24, py = y + ly * r * .24 + r * .04, pr = r * .8, c = e.c || '#6a4bd0', g = ctx.createLinearGradient(0, py - pr, 0, py + pr); g.addColorStop(0, mix(c, '#160b2e', .62)); g.addColorStop(.55, c); g.addColorStop(1, mix(c, '#ffffff', .55));
@@ -119,6 +124,7 @@ function drawEyes(ctx, pic, o = {}) {
       ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(px, py + pr * .68, pr * .5, pr * .2, 0, 0, 7); ctx.fill();
       ctx.fillStyle = 'rgba(40,20,80,.2)'; ctx.beginPath(); ctx.ellipse(x, y - h * 1.05, r * 1.15, h * .52, 0, 0, 7); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.ellipse(px + pr * .34, py - pr * .42, pr * .3, pr * .34, .3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(px - pr * .4, py + pr * .3, pr * .14, 0, 7); ctx.fill(); ctx.restore();
+      if (e.t === 'sleepy') { ctx.save(); ctx.beginPath(); ctx.ellipse(x, y, r, h, 0, 0, 7); ctx.clip(); ctx.fillStyle = e.lid || '#cdb9ea'; ctx.beginPath(); ctx.ellipse(x, y - h * .95, r * 1.5, h * .95, 0, 0, 7); ctx.fill(); ctx.lineWidth = Math.max(5, r * .13); ctx.strokeStyle = ink; ctx.stroke(); ctx.restore(); }   // a heavy half-closed lid
       ctx.lineWidth = Math.max(3.5, r * .08); ctx.strokeStyle = ink; ctx.beginPath(); ctx.ellipse(x, y, r, h, 0, 0, 7); ctx.stroke();
       ctx.fillStyle = ink; taper(ctx, [{ p: arcPts(x, y, r * 1.02, h * 1.02, 188, 352) }], Math.max(9, r * .27));        // the heavy upper lid
     }
