@@ -51,7 +51,9 @@ The brush and eraser stay inside the area where you first touched the page. If y
 
 There are 14 brushes including marker, watercolour, chalk, fur, glitter, rainbow, stars, bubbles, neon, spray, flowers, knitting, stitched leather and scales. Glitter twinkles and bubbles rise.
 
-<img src="docs/kolory.webp" alt="The colour picker: skin tones, all colours and the last five" width="400">
+**Tap the selected colour again** to try seven nearby shades. Use − and + for small changes to lightness, saturation and hue, or drag the sliders. The two samples show the original and new colour with the current pattern. Tap the left sample to reset, the green tick to apply or the cross to cancel. The second tab opens the full spectrum and skin tones.
+
+<img src="docs/vidtinky.png" alt="Fine-tuning the colour of a scarf with hearts" width="560">
 
 Besides the eight ready colours there is a picker for any colour and a row of skin tones, light to dark. The last five colours stay at hand. Brushes come in three widths, and two buttons undo and redo the last steps.
 

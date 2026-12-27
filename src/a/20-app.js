@@ -34,6 +34,7 @@ const pos = (e, r) => { r = r && r.width ? r : main.getBoundingClientRect(); ret
 function down(e) {
   if (e.button) return; e.preventDefault(); Snd.on(); const q = pos(e), p = { id: e.pointerId, x: q.x, y: q.y, x0: q.x, y0: q.y, t: T, type: e.pointerType, alone: ptrs.size === 0 };
   try { main.setPointerCapture(e.pointerId); } catch (z) { /* fine without */ } if (!p.alone) for (const o of ptrs.values()) o.alone = false; ptrs.set(e.pointerId, p);
+  if (scr === Draw && Draw.pan) { Draw.down(p); return; }
   if (scr === Draw && !Draw.menu && !p.alone && Draw.startPinch(p)) return;
   if (scr === Draw && Draw.act) { scr.down(p); return; }
   const b = (scr.btns || []).find(b => b.w && b.h ? Math.abs(b.x-q.x)<b.w/2 && Math.abs(b.y-q.y)<b.h/2 : Math.hypot(b.x - q.x, b.y - q.y) < b.r); if (b && !b.off && !(scr === Draw && !Draw.menu && Draw.onPaper(q) && T - Draw.lastLift < (b.q ? .12 : .4))) { p.btn = b; pressed = b.x + ',' + b.y; return; }

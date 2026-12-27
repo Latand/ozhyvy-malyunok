@@ -2,6 +2,7 @@
 const Draw = {
   ...lensTools,
   ...patternTools,
+  ...shadeTools,
   ...spillTools,
   ...lessonTools,
   ...drawingTools,
@@ -69,7 +70,7 @@ const Draw = {
     this.hand(c); this.buttons(c); this.warning(c);
     if (this.menu === 'patterns') { this.swatches(c); return; }
     if (this.menu) { this.guideChoices(c); return; }
-    if (this.pan) { this.btns = []; this.drawPanel(c); } Fx.draw(c, dt); this.lens(c);
+    if (this.pan) { this.btns = []; this.drawPanel(c); return; } Fx.draw(c, dt); this.lens(c);
   },
   /* a full drawing is painted a little in every frame */
   paints() {
@@ -169,6 +170,17 @@ const Draw = {
       else if (s.i > 9) { disc(c, 0, 0, s.r * 1.14, on ? '#fff' : 'rgba(255,255,255,.55)'); disc(c, 0, 0, s.r * .94, this.last[s.i - 10]); }
       else if (dark) { disc(c, 0, 0, s.r * 1.12, on ? '#fff' : 'rgba(255,255,255,.2)'); disc(c, 0, 0, s.r, NIGHT); if (s.i < 6) c.drawImage(stamp(s.i, 128), -s.r * 1.25, -s.r * 1.25, s.r * 2.5, s.r * 2.5); else for (let j = 0; j < 12; j++) { const a = -.8 + j * .13, x = -s.r * .6 + j * s.r * .11, y = Math.sin(j * .55) * s.r * .4; c.beginPath(); c.arc(x, y, s.r * .15, 0, 7); c.fillStyle = s.i === 7 ? `hsl(${j * 30} 100% 65%)` : GLOW[6]; c.fill(); } }
       else { disc(c, 0, 0, s.r * 1.16, on ? '#fff' : 'rgba(255,255,255,.38)'); this.blob(c, s.r, s.i); }
+      if (on && !dark && s.i!==8 && s.i<=9) {
+        // Sliders on the active swatch show that another tap can adjust it.
+        const r=Math.min(11,s.r*.47);
+        c.save(); c.translate(s.r*.68,s.r*.68); c.scale(r,r);
+        disc(c,0,0,1,'#fff');c.lineCap='round';c.lineWidth=.15;c.strokeStyle='#6642b4';
+        for(const d of [-1,1]){
+          c.beginPath();c.moveTo(-.53,d*.25);c.lineTo(.53,d*.25);c.stroke();
+          disc(c,-d*.22,d*.25,.19,'#6642b4');
+        }
+        c.restore();
+      }
       c.restore();
     }
     if (this.stage === 2) {
@@ -205,23 +217,11 @@ const Draw = {
   /* --- finger --- */
   pick(i) {
     this.dragPaper = false; if (i === 8) this.bucket = false;
-    this.pslot = i; this.touched = T; if (i === 9) { this.pan = { t: T, c: null }; Snd.pop(3); return; }
+    this.pslot = i; this.touched = T; if (i === 9) { this.openColours(!this.colourSlot(i)); return; }
     if (i > 9) { if (!this.last[i - 10]) return; this.cust = this.last[i - 10]; i = 9; }
     if (i === 8) { this.rub = true; if (this.sel === null) this.sel = 4; } else { this.rub = false; this.sel = i; this.colAt = T; } if (!this.shown) this.shown = -9; Snd.pop(i);
   },
-  /* any colour: skin tones above, all the others below; the finger chooses and lets go */
-  panel() { const P = this.P, w = Math.min(P.w - 20, 460), h = Math.min(P.h - 16, H < 480 ? 300 : 450), x = P.x + (P.w - w) / 2, y = P.y + (P.h - h) / 2, q = 16, sk = Math.min(46, (w - q * 2) / 8), top = H < 480 ? 26 : 34; return { x, y, w, h, q, sk, sy: y + top + sk / 2 + 4, fx: x + q, fy: y + top * 2 + sk + 8, fw: w - q * 2, fh: h - top * 2 - sk - 8 - q }; },
-  colourAt(x, y) {
-    const p = this.panel(); if (Math.abs(y - p.sy) < p.sk * .7) { const i = Math.floor((x - p.fx) / ((p.fw) / 8)); return SKIN[clamp(i, 0, 7)]; } if (y < p.fy - 8) return null;
-    const u = clamp((x - p.fx) / p.fw, 0, .9999), v = clamp((y - p.fy) / p.fh, 0, 1), L = .95 - v * .78; if (u > .92) return hex([L * 255, L * 255, L * 258]); const hh = u / .92 * 360, S = .92, f = n => { const k = (n + hh / 30) % 12, a = S * Math.min(L, 1 - L); return (L - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255; }; return hex([f(0), f(8), f(4)]);
-  },
-  drawPanel(c) {
-    const p = this.panel(), k = back((T - this.pan.t) * 5); c.save(); c.fillStyle = 'rgba(30,10,50,.28)'; c.fillRect(this.P.x, this.P.y, this.P.w, this.P.h); c.translate(p.x + p.w / 2, p.y + p.h / 2); c.scale(k, k); c.translate(-p.x - p.w / 2, -p.y - p.h / 2); rbox(c, p.x, p.y, p.w, p.h, 24); c.fillStyle = '#fff'; c.fill(); const ts = H < 480 ? 15 : 19, top = H < 480 ? 26 : 34;
-    word(c, 'колір шкіри', p.x + p.w / 2, p.y + top * .62, ts, '#4a3a63'); word(c, 'усі кольори', p.x + p.w / 2, p.sy + p.sk / 2 + top * .6, ts, '#4a3a63'); SKIN.forEach((v, i) => { const x = p.fx + p.fw / 8 * (i + .5); disc(c, x, p.sy, p.sk * .46, 'rgba(60,30,40,.18)'); disc(c, x, p.sy, p.sk * .43, v); });
-    if (!this.pan.cv) { const cv = this.pan.cv = newCanvas(96, 64), z = cv.getContext('2d'); for (let y = 0; y < 64; y++) for (let x = 0; x < 96; x++) { z.fillStyle = this.colourAt(p.fx + (x + .5) / 96 * p.fw, p.fy + (y + .5) / 64 * p.fh); z.fillRect(x, y, 1, 1); } }
-    c.save(); rbox(c, p.fx, p.fy, p.fw, p.fh, 14); c.clip(); c.imageSmoothingEnabled = true; c.drawImage(this.pan.cv, p.fx, p.fy, p.fw, p.fh); c.restore(); if (this.pan.c) { const up = this.pan.y - 62 >= this.P.y + 46, x = up ? clamp(this.pan.x, p.x + 30, p.x + p.w - 30) : this.pan.x + (this.pan.x > p.x + p.w / 2 ? -78 : 78), y = up ? this.pan.y - 62 : Math.max(this.P.y + 46, this.pan.y); disc(c, x, y, 40, '#fff'); disc(c, x, y, 34, this.pan.c); disc(c, this.pan.x, this.pan.y, 9, '#fff'); disc(c, this.pan.x, this.pan.y, 6, this.pan.c); } c.restore();
-  },
-  choose(col) { this.pan = null; if (!col) return; this.cust = col; this.sel = 9; this.rub = false; if (!this.shown) this.shown = -9; this.last = [col, ...this.last.filter(v => v !== col)].slice(0, 5); this.colAt = T; Snd.pop(6); this.prefs(); },
+  choose(col) { this.pan = null; if (!col) return; this.dragPaper = false; this.cust = col; this.sel = 9; this.rub = false; if (!this.shown) this.shown = -9; this.last = [col, ...this.last.filter(v => v !== col)].slice(0, 5); this.colAt = T; Snd.pop(6); this.prefs(); },
   prefs() { if (Box.off) return; try { localStorage.setItem('ozhyvy-pref', JSON.stringify({ last: this.last, cust: this.cust, size: this.size, br: this.br, pat: this.pat })); } catch (e) { /* only a convenience */ } },
   recall() { try { const v = JSON.parse(localStorage.getItem('ozhyvy-pref') || '{}'), ok = q => typeof q === 'string' && /^#[0-9a-f]{6}$/.test(q); this.last = (Array.isArray(v.last) ? v.last : []).filter(ok).slice(0, 5); if (ok(v.cust)) this.cust = v.cust; if ([0, 1, 2].includes(v.size)) this.size = v.size; if (v.br >= 0 && v.br < 14) this.br = Math.floor(v.br); if (Number.isInteger(v.pat) && v.pat >= 0 && v.pat <= PATTERNS.length) this.pat = v.pat; } catch (e) { /* the usual colours */ } },
   /* --- back and forward: every action is remembered as the list of strokes before it --- */
@@ -292,7 +292,32 @@ const Draw = {
     this.stopWarning();
     if (this.menu) { this.menu = false; this.qkey = ''; p.dead = 1; return; }
     if (T < this.peek) { this.peek = 0; this.qkey = ''; }
-    this.touched = T; if (this.pan) { const q = this.panel(); if (p.x > q.x && p.x < q.x + q.w && p.y > q.y && p.y < q.y + q.h) { p.pan = 1; this.hover(p); return; } this.pan = null; p.dead2 = 1; if (p.x > colW() && !(tall() && p.y > H - 118)) return; const w = this.slots.find(v => v.i === 9); if (Math.hypot(w.x - p.x, w.y - p.y) < w.r * 1.25) return; } if (p.x < colW() || (this.bs.length && tall() && p.y > H - 118)) { let b = this.slots[0], m = 1e9; for (const q of this.bs) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < m) { m = d; b = q; } } const br = m; for (const s of this.slots) { const d = Math.hypot(s.x - p.x, (s.y - p.y)); if (d < m) { m = d; b = s; } } if (this.slots.includes(b)) this.pick(b.i); else { this.bucket = this.dragPaper = false; this.pat = 0; this.br = this.pbr = b.i; this.prefs(); this.rub = false; if (this.sel === null) this.sel = 6; if (!this.shown) this.shown = -9; Snd.pop(b.i % 8); } p.pal = 1; return; }
+    this.touched = T;
+    if (this.pan) { this.colourDown(p); return; }
+    if (p.x < colW() || (this.bs.length && tall() && p.y > H - 118)) {
+      let b, m = Infinity;
+      for (const q of [...this.bs,...this.slots]) {
+        if (q.i>9 && this.slots.includes(q) && !this.last[q.i-10]) continue;
+        const d = Math.hypot(q.x-p.x,q.y-p.y);
+        if (d<m) { m=d; b=q; }
+      }
+      if (this.slots.includes(b)) {
+        if (m > Math.max(21,b.r*1.6)) { p.dead=1; return; }
+        const active = this.colourSlot(b.i);
+        if (b.i===9) {
+          p.openWheel = !active || this.dragPaper; p.tune = active; this.pslot = 9;
+        } else {
+          p.tune = active && !this.dragPaper;
+          if (p.tune) this.pslot = b.i;
+          else this.pick(b.i);
+        }
+      } else {
+        this.bucket = this.dragPaper = false; this.pat = 0; this.br = this.pbr = b.i;
+        this.prefs(); this.rub = false; if (this.sel === null) this.sel = 6;
+        if (!this.shown) this.shown = -9; Snd.pop(b.i % 8);
+      }
+      p.pal = 1; return;
+    }
     if (!this.onPaper(p)) { p.dead = 1; return; }
     if (this.personal() && !this.dragPaper && !this.inSquare(p)) { p.dead=1; return; }
     if (this.sh.todo || this.late) { this.waitForInk(p); return; }
@@ -328,7 +353,6 @@ const Draw = {
     if (o.guide) o.a = traceSupport(this.sh, o, x, y);
     p.ink = this.sh.begin(o); this.sh.fresh = 0; this.sh.add(p.ink, x, y); p.ux = x; p.uy = y; this.changed = true; if (this.mode === 'dark' && !this.rub) Snd.star(this.n = (this.n || 0) + 1);
   },
-  hover(p) { const v = this.colourAt(p.x, p.y); if (v) { this.pan.c = v; this.pan.x = p.x; this.pan.y = p.y; } },
   move(p, pts) {
     if (p.gesture) { this.movePinch(); return; }
     if (p.waiting) {
@@ -337,7 +361,8 @@ const Draw = {
     }
     if (p.anchor) { this.view(this.zoom, p.x, p.y, ...p.anchor); return; }
     if (p.pour) { if (T-p.t > .24) p.aim = true; return; }
-    if (p.pan) { if (this.pan) this.hover(p); return; } if (p.dead2 && !p.pal) return;
+    if (p.editor) { this.adjust(p); return; }
+    if (p.openWheel || this.pan) return;
     if (p.pal && p.x > colW() + 14 && this.onPaper(p) && !this.act) { p.pal = 0; this.start(p); return; }
     if (this.act !== p) {                          // another finger: it takes over when the first one is gone, rests or only touched
       const a = this.act; if (p.pal || p.old || !p.far || (a && a.len >= 6 && T - a.mv < .6 && !(p.type === 'pen' && a.type !== 'pen'))) return;
@@ -369,8 +394,14 @@ const Draw = {
     }
     this.keep();
   },
-  up(p) { if (p.gesture) { this.stopPinch(); return; } if (p.waiting) { p.waiting.lifted = true; return; } if (p.pour) { if (p.alone && (!p.far || p.aim)) this.pour(p); return; } this.pslot = this.pbr = -1; if (p.pan) { if (this.pan) { const q = this.panel(); this.choose(p.x < q.x - 40 || p.x > q.x + q.w + 40 || p.y < q.y - 40 || p.y > q.y + q.h + 40 ? null : this.pan.c); } return; } if (this.act === p) { if (p.ink && p.len > 6) { const [x, y] = this.U(p); if (Math.hypot(x - p.ux, y - p.uy) * this.u > 1) this.sh.add(p.ink, x, y); } this.lift(p); } },
-  cancel(p) { if (p.gesture) { this.stopPinch(); return; } if (p.waiting) { p.waiting.lifted = true; return; } this.pslot = this.pbr = -1; if (p.pan) { if (this.pan) this.pan.c = null; return; } if (this.act === p) this.lift(p); },
+  up(p) { if (p.gesture) { this.stopPinch(); return; } if (p.waiting) { p.waiting.lifted = true; return; } if (p.pour) { if (p.alone && (!p.far || p.aim)) this.pour(p); return; } this.pslot = this.pbr = -1;
+    if (p.editor) { this.colourUp(p,false); return; }
+    if (p.pal && (p.tune || p.openWheel) && p.alone && !this.act && !this.pan &&
+        Math.hypot(p.x-p.x0,p.y-p.y0)<17) {
+      this.openColours(!p.tune); return;
+    }
+    if (this.act === p) { if (p.ink && p.len > 6) { const [x, y] = this.U(p); if (Math.hypot(x - p.ux, y - p.uy) * this.u > 1) this.sh.add(p.ink, x, y); } this.lift(p); } },
+  cancel(p) { if (p.gesture) { this.stopPinch(); return; } if (p.waiting) { p.waiting.lifted = true; return; } this.pslot = this.pbr = -1; if (p.editor) { this.colourUp(p,true); return; } if (this.act === p) this.lift(p); },
   /* colouring: when nearly all of an area is painted, the last bits close by themselves; airy brushes keep their gaps */
   close(o) {
     const r = o.r, g = this.sh, bg = regions(g.pg).bg, side = Math.sqrt(g.all[r]) * 4 * this.u, k = o.t || 0; if (r === bg || g.got[r] >= g.all[r]) return; if (g.got[r] < g.all[r] * (side < 60 ? .3 : .88)) return;
