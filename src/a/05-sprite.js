@@ -10,6 +10,27 @@ function sprite(id, k, src, only, edge = 1, have) {
     drawPic(c, pic, 'ready', { only }); return res;
   }
   const sh = have || new Sheet(id, k, undefined, src.pt).load(src.o, Views.of(id, src.o)).catchUp(), done = () => { free(lay); if (!have) sh.free(); return res; };
+  // Without a tracing guide, the actual ink defines the actor. No fixed eyes,
+  // artificial outline or silhouette clip from the reference picture.
+  if (ownLesson(src.o) >= 3) {
+    if (sh.pc) c.drawImage(sh.pc, -PAD,-PAD,1000+2*PAD,1000+2*PAD);
+    c.drawImage(sh.ink,-PAD,-PAD,1000+2*PAD,1000+2*PAD);
+    const tiny = newCanvas(140,140), a = tiny.getContext('2d');
+    a.drawImage(cv,0,0,140,140);
+    const rgba = a.getImageData(0,0,140,140).data;
+    let x=140,y=140,X=0,Y=0;
+    for(let i=0;i<140*140;i++) if (rgba[i*4+3]>8) {
+      const u=i%140,v=Math.floor(i/140); x=Math.min(x,u);y=Math.min(y,v);X=Math.max(X,u+1);Y=Math.max(Y,v+1);
+    }
+    free(tiny);
+    if (X>x && Y>y) {
+      const w=Math.max(70,8*(X-x)), h=Math.max(70,8*(Y-y)), cx=4*(x+X)-PAD, cy=4*(y+Y)-PAD;
+      res.box={x0:cx-w/2,y0:cy-h/2,x1:cx+w/2,y1:cy+h/2}; res.w=w;res.h=h;
+    }
+    res.eyes=[];res.live=sh.fx ? liveOf(sh.fx, sh) : [];
+    if (!have) sh.free();
+    return res;
+  }
   const lay = newCanvas(cv.width, cv.height), l = lay.getContext('2d'); unit(l);
   if (mode === 'paint') {
     const rg = regions(sh.pg), own = areaParts(sh.pg);
@@ -62,7 +83,7 @@ function putSprite(ctx, s, x, y, h, o = {}) {
   if (s.eyes.length) drawEyes(ctx, s.pic, { x: (o.lx || 0) * Math.sign(o.flip || 1), y: o.ly || 0, blink: o.blink, glow: s.mode === 'dark' }); ctx.restore();
 }
 /* her drawing if there is enough of it to come alive, otherwise null = the ready one. Missing parts are filled in from the ready one */
-function mineOf(id) { const s = Box.shown(id); if (!s) return null; if (s.d || modeOf(id) === 'paint' || s.o.some(o => o.k >= 2)) return s; const q = new Sheet(id, .1, undefined, s.pt).load(s.o), ok = q.st.some(v => v.done); q.free(); return ok ? s : null; }
+function mineOf(id) { const s = Box.shown(id); if (!s) return null; if (ownLesson(s.o) >= 3 || s.d || modeOf(id) === 'paint' || s.o.some(o => o.k >= 2)) return s; const q = new Sheet(id, .1, undefined, s.pt).load(s.o), ok = q.st.some(v => v.done); q.free(); return ok ? s : null; }
 /* creatures she has finished, newest first */
 const herOnes = not => Object.keys(Box.s).filter(id => id !== not && PICS[id] && (PICS[id].eyes || []).length && Box.finished(id)).sort((a, b) => Box.s[b].t - Box.s[a].t);
 

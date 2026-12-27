@@ -23,6 +23,7 @@ function sheetPic(id, px, draft, blank, cached) {
   // A cached drawing already has its paint and ink. Only the automatic tints on
   // a finished, unpainted outline need the original stroke coverage rebuilt.
   const v = d && (cached === undefined ? Views.of(id, d.o) : cached), prepared = d && d.o.some(o => o.k >= 2);
+  const personal = d && ownLesson(d.o)>=3;
   const direct = v && (m === 'paint' || (!d.d && !v.pc) || (v.live && (prepared || hasPaint({ pc: v.pc, ops: d.o }))));
   const sh = d && !direct ? new Sheet(id, k, undefined, d.pt).load(d.o, v).catchUp() : null;
   const view = sh || v;
@@ -33,14 +34,14 @@ function sheetPic(id, px, draft, blank, cached) {
     const page = d && !d.o[0].v2 ? PICS[id] : colourPage(PICS[id]);
     const l = lineSheet(page, Math.round(1000 * k)); c.drawImage(l, 0, 0, 1000, 1000); free(l);
   } else {
-    if (!prepared && (!d || !d.d)) { const l = lineSheet(PICS[id], Math.round(1000 * k), m === 'dark' ? PALEN : PALE, null, true); c.drawImage(l, 0, 0, 1000, 1000); free(l); }
-    const own = direct ? !!v.pc : sh && (prepared || hasPaint(sh)), t = d && d.d && !own;
+    if (!personal && !prepared && (!d || !d.d)) { const l = lineSheet(PICS[id], Math.round(1000 * k), m === 'dark' ? PALEN : PALE, null, true); c.drawImage(l, 0, 0, 1000, 1000); free(l); }
+    const own = direct ? !!v.pc : sh && (prepared || hasPaint(sh)), t = d && d.d && !own && !personal;
     if (own) { put(view.pc); drawLive(c, direct ? v.live : liveOf(sh.fx)); }
     if (t) { sh.whole1 = true; sh.tints(c, null, 1); }
     if (view) put(view.ink);
     if (t) sh.tints(c, null, 2);
   }
-  drawEyes(c, PICS[id], { glow: m === 'dark' }); if (sh) sh.free(); return cv;
+  if (!personal) drawEyes(c, PICS[id], { glow: m === 'dark' }); if (sh) sh.free(); return cv;
 }
 /* her drawing is on its way: pale lines and three dots */
 function coming(c, im, x, y, w, dark) { c.save(); c.globalAlpha *= .45; c.drawImage(im, x, y, w, w); c.restore(); for (let i = 0; i < 3; i++) disc(c, x + w / 2 + (i - 1) * w * .09, y + w / 2 - Math.max(0, Math.sin(T * 5 - i * .8)) * w * .05, w * .026, ['#ff5b9d', '#ffc531', '#2f9bff'][i]); }
@@ -84,7 +85,7 @@ const Gallery = {
       rbox(c, 0, 5, r.w, r.h, 18); c.fillStyle = dark ? 'rgba(0,0,0,.35)' : 'rgba(90,30,40,.16)'; c.fill(); rbox(c, 0, 0, r.w, r.h, 18); c.fillStyle = dark ? NIGHT : PAPER; c.fill();
       if (dark) { c.lineWidth = 2; c.strokeStyle = '#5a49b8'; c.stroke(); }
       if (this.pics[key]) c.drawImage(this.pics[key], 0, 0, r.w, r.w); else if (this.pics['-' + key]) coming(c, this.pics['-' + key], 0, 0, r.w, dark);
-      if (i === first && this.pics[key] && T % 2.6 < .16) { c.save(); c.scale(r.w / 1040, r.w / 1040); c.translate(20, 20); const m = PICS[id].eyes || []; c.fillStyle = dark ? NIGHT : PAPER; m.forEach(e => disc(c, e.x, e.y, e.r * 1.2, c.fillStyle)); drawEyes(c, PICS[id], { blink: 1, glow: 0 }); c.restore(); }
+      if (i === first && this.pics[key] && T % 2.6 < .16 && ownLesson(Box.shown(id)?.o || []) < 3) { c.save(); c.scale(r.w / 1040, r.w / 1040); c.translate(20, 20); const m = PICS[id].eyes || []; c.fillStyle = dark ? NIGHT : PAPER; m.forEach(e => disc(c, e.x, e.y, e.r * 1.2, c.fillStyle)); drawEyes(c, PICS[id], { blink: 1, glow: 0 }); c.restore(); }
       word(c, PICS[id].name, r.w / 2, r.w + (r.h - r.w) * .36, W < 600 ? 17 : 21, dark ? '#ffe88a' : '#4a3a63', 'center', r.w - 14); c.restore();
     });
     // the column
@@ -101,11 +102,15 @@ const Gallery = {
     if (p.x < galW()) { let b = 0, m = 1e9; SECT.forEach((q, i) => { const t = this.tab(i), d = Math.hypot(t.x - p.x, t.y - p.y); if (d < m) { m = d; b = i; } }); if (m < 70) { this.ptab = b; p.tab = b; } this.col = p; p.ty = this.ty; return; }
     this.drag = p; p.sy = this.sy[this.sect]; this.v = 0; p.lt = T; p.ly = p.y; const L = this.lay(); this.press = L.S.ids.findIndex((id, i) => { const r = this.rect(i, L); return p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h; }); p.hit = this.press;
   },
-  move(p) { if (this.col === p) { const dy = p.y - p.y0, m = this.cell().max; if (m && (Math.abs(dy) > 10 || p.scr)) { p.scr = 1; this.ptab = -1; this.ty = clamp(p.ty - dy, 0, m); } return; } if (this.drag !== p) return; const dy = p.y - p.y0; if (Math.abs(dy) > 10 || p.scr) { p.scr = 1; this.press = -1; const L = this.lay(); let n = p.sy - dy; if (n < 0) n *= .4; if (n > L.max) n = L.max + (n - L.max) * .4; this.sy[this.sect] = n; const d = Math.max(.008, T - p.lt); this.v = this.v * .4 + (p.ly - p.y) / d * .6; p.lt = T; p.ly = p.y; } },
+  move(p) { if (this.col === p) { const dy = p.y - p.y0, m = this.cell().max; if (m && (Math.abs(dy) > 10 || p.scr)) { p.scr = 1; this.ptab = -1; this.ty = clamp(p.ty - dy, 0, m); } return; } if (this.drag !== p) return; const dy = p.y - p.y0; const drift = p.type === 'touch' && p.hit >= 0 ? clamp(this.lay().w*.24,22,34) : 10;
+    if (Math.abs(dy) > drift || p.scr) { p.scr = 1; this.press = -1; const L = this.lay(); let n = p.sy - dy; if (n < 0) n *= .4; if (n > L.max) n = L.max + (n - L.max) * .4; this.sy[this.sect] = n; const d = Math.max(.008, T - p.lt); this.v = this.v * .4 + (p.ly - p.y) / d * .6; p.lt = T; p.ly = p.y; } },
   up(p) {
     if (this.col === p) this.col = null; if (p.tab !== undefined) { this.ptab = -1; if (!p.scr && p.x < galW() + 30) { if (this.sect !== p.tab) { this.sect = p.tab; this.t0 = T; } Snd.pop(p.tab * 2); } return; }
     if (this.drag !== p) return; this.drag = null; this.press = -1; if (p.scr) { if (T - p.lt > .09) this.v = 0; this.v = clamp(this.v, -2600, 2600); return; }
-    if (p.hit >= 0) { const id = this.lay().S.ids[p.hit]; Snd.pop(4); Chooser.open(id, this.rect(p.hit)); }
+    if (p.hit >= 0) {
+      const cell = this.rect(p.hit);
+      if (p.x < cell.x-4 || p.x > cell.x+cell.w+4 || p.y < cell.y-4 || p.y > cell.y+cell.h+4) return;
+      const id = this.lay().S.ids[p.hit]; Snd.pop(4); Chooser.open(id, this.rect(p.hit)); }
   },
   cancel() { this.drag = this.col = null; this.press = this.ptab = -1; },
   wheel(d) { this.sy[this.sect] = clamp(this.sy[this.sect] + d, 0, this.lay().max); this.v = 0; },
@@ -131,10 +136,10 @@ const Chooser = {
     rbox(c, x, y, s, s, 24); c.fillStyle = dark ? NIGHT : PAPER; c.fill(); if (!this.pic || this.stale || this.pw !== Q.s) { this.stale = false; const q = Views.pic(id, Math.round(Math.min(Q.s, 520) * DPR), true); if (q) { this.pw = Q.s; free(this.pic); this.pic = q; } } if (this.pic) c.drawImage(this.pic, x, y, s, s); else { const g = Object.keys(Gallery.pics).find(k => k.startsWith(id + '|')) || Object.keys(Gallery.pics).find(k => k.startsWith('-' + id + '|')); if (!g) Gallery.pics['-' + id + '|300'] = sheetPic(id, 300, false, true); else if (g[0] !== '-') c.drawImage(Gallery.pics[g], x, y, s, s); else coming(c, Gallery.pics[g], x, y, s, dark); }
     const tools = Q.paint ? ['joy', 'brush'] : ['joy', 'pen', 'brush'];
     const captions = { joy: 'грати', pen: this.painted ? 'обвести знову' : 'обвести', brush: 'розфарбувати' };
-    this.btns = Q.B.map(([x,y], i) => ({ x, y, r: Q.b/2 + 3, id: tools[i], off: T-this.t0 < .45,
+    this.btns = Q.B.map(([x,y], i) => ({ x, y, r: Q.b/2 + 3, id: tools[i], off: T-this.t0 < .16,
       tap: () => i ? Draw.open(id, tools[i] === 'brush', tools[i] === 'pen') : playIt(id) }));
     this.btns.forEach((b, i) => {
-      const k = back((T-this.t0)*4 - .5 - i*.26), h = this.wob > T ? Math.abs(Math.sin((this.wob-T)*12))*10 : 0;
+      const k = back((T-this.t0)*6 - .18 - i*.17), h = this.wob > T ? Math.abs(Math.sin((this.wob-T)*12))*10 : 0;
       if (k <= 0) return;
       c.save(); c.translate(b.x, b.y-h); c.scale(k,k);
       roundBtn(c, 0, 0, Q.b, b.id, pressed === b.x + ',' + b.y, b.id === 'brush' ? '#ff69ae' : null);
@@ -144,5 +149,5 @@ const Chooser = {
   },
   still() { const g = T - this.t0 < 1.6 || this.wob > T || this.stale || !this.pic ? '' : Gallery.still(); return g && [g, this.id, this.t0, pressed].join(); },
   down() {}, move() {}, cancel() {},
-  up(p) { if (p.far || p.t - this.t0 < .6) return; const Q = this.place(); if (p.x > Q.x && p.x < Q.x + Q.s && p.y > Q.y && p.y < Q.y + Q.s) { this.wob = T + .55; Snd.pop(6); } else { Snd.pop(0); go(Gallery, true); } },
+  up(p) { if (p.far || p.t - this.t0 < .18) return; const Q = this.place(); if (p.x > Q.x && p.x < Q.x + Q.s && p.y > Q.y && p.y < Q.y + Q.s) { Draw.open(this.id, Q.paint || this.painted); } else { Snd.pop(0); go(Gallery, true); } },
 };

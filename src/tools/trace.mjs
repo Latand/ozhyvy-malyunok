@@ -1,7 +1,8 @@
 // node tools/trace.mjs — no browser or dependencies needed
 import { readFileSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
-const guide = Function(readFileSync(new URL('../a/03-trace.js', import.meta.url), 'utf8') + '\nreturn traceGuide')();
+const [guide, support] = Function(readFileSync(new URL('../a/03-trace.js', import.meta.url), 'utf8') +
+  '\nreturn [traceGuide, traceSupport]')();
 const row = y => ({ p: Array.from({ length: 101 }, (_, i) => [i * 10, y]) });
 const line = { runs: [row(500)] };
 for (const u of [.28, .65, 1, 2.5, 4]) {
@@ -37,3 +38,44 @@ assert.ok(first.some(([x, y], i) => Math.hypot(x - path[i][0], y - path[i][1]) >
 assert.deepEqual(trace([path[0], path[0]]), [first[0], first[0]]);
 assert.deepEqual(guide({ runs: [{ p: [[1, 2], [1, 2]] }] }, 1)(2, 3), [2, 3]);
 console.log('Crossings, curves and replay OK');
+
+// The same line with increasingly uneven finger movements. Starting near
+// the end continues it. Restarting near the beginning retries the section.
+const stroke = (err, u = 1) => ({ s: 0, guide: u, p: Array.from({length: 41}, (_, i) =>
+  [200 + i * 4, Math.round(500 + err * Math.sin(.76 * i) / u)]).flat() });
+const strength = (ops, x = 360, s = 0) =>
+  support({ st: [line, line], ops }, { s, guide: 1 }, x, 500);
+const steady = stroke(2), shaky = stroke(16), mid = stroke(12);
+const precise = strength([steady]), fresh = strength([]), wobbly = strength([shaky]);
+const retry = strength([mid], 201), again = strength([mid, mid], 199);
+assert.ok(precise < fresh && fresh < wobbly);
+assert.ok(strength([mid]) < retry && retry < again && again <= 100);
+assert.equal(strength([mid], 201, 1), strength([mid]));
+assert.ok(strength([shaky, steady]) < strength([steady, shaky]));
+assert.ok(Math.abs(strength([stroke(12, .8)]) - strength([mid])) < 4);
+assert.equal(strength([{...mid, g: 1}, {...mid, e: 1}, {...mid, p: [200, 500]}, stroke(200)]), fresh);
+assert.equal(support({}, { e: 1 }, 20, 30), undefined);
+const old = new Array(10000).fill({});
+Object.defineProperty(old, old.length - 9, { get() { throw Error('looked back too far'); } });
+assert.equal(strength(old), fresh);
+assert.deepEqual(guide(line, 1)(90, 510), [90, 510 - .29 * (10 - 1.8)]); // older drawing
+for (const a of [precise, fresh, wobbly, again, 100]) {
+  const op = JSON.parse(JSON.stringify({ ...shaky, a }));
+  const f = guide(line, 1, a), replay = guide(line, op.guide, op.a);
+  const pts = Array.from({ length: op.p.length / 2 }, (_, i) => op.p.slice(2*i, 2*i+2));
+  const ink = pts.map(p => f(...p));
+  assert.deepEqual(pts.reverse().map(p => replay(...p)).reverse(), ink);
+  const rms = arr => Math.sqrt(arr.reduce((s, [,y]) => s + (y - 500) ** 2, 0) / arr.length);
+  console.log('strength', a, 'wobble retained', Math.round(100 * rms(ink) / rms(pts)) + '%');
+  for (const u of [.28, .65, 1, 2.5, 4]) {
+    const nudge = guide(line, u, a);
+    for (let e = -32; e <= 32; e += .125) {
+      const y = 500 + e / u, [x, Y] = nudge(210, y);
+      assert.equal(x, 210);
+      assert.ok(Math.abs(Y - y) * u <= 4 + 1e-9);
+      if (Math.abs(e) <= 1.8 || Math.abs(e) >= 28) assert.equal(Y, y);
+    }
+  }
+  assert.deepEqual(guide({ runs: [row(490), row(510)] }, 1, a)(90, 500), [90, 500]);
+}
+console.log('Accuracy, local retries, bounds and saved support OK');

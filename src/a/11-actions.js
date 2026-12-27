@@ -81,7 +81,7 @@ const drawingTools = {
       const v = sh.ops[j];
       if (v.e) break;
       if (v.s !== o.s || v.g || v.m || !v.p || v.p.length < 4) continue;
-      const at = v.guide ? traceGuide(sh.st[v.s], v.guide) : (a, b) => [a,b];
+      const at = v.guide ? traceGuide(sh.st[v.s], v.guide, v.a) : (a, b) => [a,b];
       for (const i of [0, v.p.length-2]) check(...at(v.p[i], v.p[i+1]), v.w);
     }
     if (end && gap > .5) return [x, y, ...end];
@@ -91,11 +91,16 @@ const drawingTools = {
   completeStep(s, single) {
     const sh = this.sh;
     if (s.done) return;
-    let first = true;
-    for (const gap of sh.gaps(s)) {
-      const { r, a, b } = gap, p = [];
+    // A generated stroke updates nearby coverage, including other runs of
+    // this step. Keep the original gaps and finger anchors for every run.
+    const paths = sh.gaps(s).map(({ r, a, b }) => {
+      const p = [];
       const at = i => { const v = r.cov[i]; return v ? [v.x, v.y] : r.p[i]; };
       for (let j = Math.max(0, a-1); j <= Math.min(b, r.p.length-1); j++) p.push(...at(j));
+      return p;
+    });
+    let first = true;
+    for (const p of paths) {
       const o = sh.begin({ c: this.mode === 'dark' ? '#ede6ff' : DARKLINE, s: s.si, w: 13, g: 1, skip: single ? (first ? 1 : 3) : 2 });
       for (let j = 0; j < p.length; j += 2) sh.add(o, p[j], p[j+1]);
       sh.finish(o); first = false;
@@ -117,8 +122,9 @@ const drawingTools = {
     if (this.act) this.lift(this.act);
     this.step(); this.jobs = []; this.pend = 0;
     const sh = this.sh, finished = !!this.fin, empty = !sh.ops.length;
-    if (!empty) for (const s of sh.st) this.completeStep(s, false);
-    sh.prepare({ k: empty ? 2 : 3, skip: finished ? 0 : 2 });
+    if (!empty && !this.personal()) for (const s of sh.st) this.completeStep(s, false);
+    if (this.personal() && !empty) sh.prepare({ k: 4, v3: 1, learn:this.lesson });
+    else { if (empty) this.lesson = 0; sh.prepare({ k: empty ? 2 : 3, skip: finished ? 0 : 2, v3: 1 }); }
     this.stage = 2; this.changed = true; this.rub = this.bucket = false;
     if (this.sel === null) this.sel = 6;
     this.lay(); this.t0 = this.touched = T; this.keep(); Snd.pop(9);
@@ -127,20 +133,28 @@ const drawingTools = {
     if (!this.onPaper(p) || this.stage !== 2 || this.sh.todo || this.late) return;
     const g = this.sh, [x, y] = this.U(p), c = this.hue(), r = g.area(x, y);
     if (!r || x < 0 || y < 0 || x >= 1000 || y >= 1000 || r === regions(g.pg).bg) {
+      if (this.warnOpening(x,y)) { Snd.pop(1); return; }
       // A tap on the paper must never flood the background.
       Fx.burst(p.x, p.y, 5, ['#aca3d1', '#c9baff'], 52); Snd.pop(0); return;
     }
     this.step();
     const op = { f: r, c, bkg: 1 };
     if (g.pg.modern) op.v2 = 1;
+    if (g.pg.least === 25) op.v3 = 1;
     g.play([op]); this.changed = true; this.touched = T; this.lvAt = 0;
     this.reward(p.x, p.y, c); this.keep();
   },
   allPainted() {
-    const g = this.sh, bg = regions(g.pg).bg;
+    const g = this.sh, { bg, size } = regions(g.pg);
     if (g.all.length < 3) return false;
-    for (let i = 1; i < g.all.length; i++) if (i !== bg && g.got[i] < g.all[i] * .75) return false;
-    return true;
+    // Tiny details are optional. Give the same finish signal as on older pages.
+    let count = 0, painted = 0;
+    for (let i = 1; i < g.all.length; i++) if (i !== bg) {
+      if (g.got[i] >= g.all[i] * .75) painted++;
+      else if (size[i] >= 40) return false;
+      if (size[i] >= 40) count++;
+    }
+    return count > 0 || painted > 0;
   },
   reward(x, y, c) {
     if (this.allPainted() && !this.cheerAt) { this.cheerAt = T; this.rec.d = 1; this.changed = true; this.cheer(); return; }
@@ -156,11 +170,17 @@ const drawingTools = {
       this.zoomAt(this.zoom < 1.95 ? 2 : this.zoom < 3.95 ? 4 : 1, P.x + P.w/2, P.y + P.h/2); Snd.pop(4);
     }, true, this.zoom > 1));
     if (this.zoom > 1) left.push(item('hand', () => { this.dragPaper = !this.dragPaper; this.touched = T; }, true, this.dragPaper));
+    if (this.stage === 0) {
+      left.push(item('lessons', () => { this.menu = true; this.qkey = ''; Snd.pop(5); },true,this.lesson>0));
+      if (this.personal()) left.push(item('peek', () => { this.peek = T<this.peek ? 0 : T+4; this.qkey=''; },true,T<this.peek));
+    }
     if (this.stage === 2) left.push(item('bucket', () => {
       this.bucket = !this.bucket; this.dragPaper = this.rub = false;
       if (this.sel === null) this.sel = 6;
       this.touched = T; Snd.pop(5);
     }, true, this.bucket));
+    if (this.stage === 2 && this.mode !== 'paint' && this.sh.ops.length === 1 && this.sh.ops[0].k === 2)
+      left.push(item('lessons', () => { this.menu = true; this.qkey = ''; Snd.pop(5); }));
     right.push(item('x', () => { Snd.pop(0); go(Gallery); }));
     if (ok) right.push(item('sheet', () => this.fresh()));
     const count = left.length + right.length, q = Math.min(height - 7, (P.w - (count-1)*gap)/count);
@@ -180,7 +200,7 @@ const drawingTools = {
   },
   buttons(c) {
     const P = this.P, paint = this.stage === 2, row = P.w < 560 || P.h < 380;
-    const ok = paint ? this.painted() || !!(this.fin && this.rec.d) : this.fin && T > this.fin + .9;
+    const ok = this.personal() ? this.sh.ops.some(o=>o.p && !o.e && o.p.length>2) : paint ? this.painted() || !!(this.fin && this.rec.d) : this.fin && T > this.fin + .9;
     this.btns = []; this.toolbar(c, ok);
     if (this.sh.todo || this.late) {
       const x = P.x + P.w/2, y = P.y + 20;
@@ -188,6 +208,7 @@ const drawingTools = {
       this.btns = this.btns.filter(b => b.id === 'x');
       return;
     }
+    this.showExample(c);
     if (paint) {
       const z = W < 600 || H < 480 ? 38 : 46;
       for (let i = 0; i < 3; i++) {
@@ -208,7 +229,7 @@ const drawingTools = {
     const x = P.x + P.w - j/2 - 12;
     if (ok) action('joy', x, () => playIt(this.id, true), '#ffc400');
     if (!paint) {
-      if (this.stage === 0) action('skip', P.x + 12 + j/2, () => this.skipStep(), '#baa6ff');
+      if (this.stage === 0 && !this.personal()) action('skip', P.x + 12 + j/2, () => this.skipStep(), '#baa6ff');
       action('brush', ok ? x-j-14 : x, () => this.colour(), '#ff5fb0');
     }
   },

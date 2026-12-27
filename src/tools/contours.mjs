@@ -25,14 +25,14 @@ for (const gap of [4, 38]) {
   const s = sheet('vuhastyk');
   const p = [100, 14, 20, 14, 20, 92, 180, 92, 180, 14, 112 + gap, 14];
   s.ops = [{ p, w: 12, c: 1 }];
-  s.prepare({ k: 3 });
+  s.prepare({ k: 3, v3: 1 });
   assert.equal(s.area(100, 50) === regions(s.pg).bg, gap === 38, 'break of ' + gap);
   s.free();
 }
 
 for (const id of ids) {
   const s = sheet(id);
-  if (modeOf(id) !== 'paint') s.prepare({ k: 2 });
+  if (modeOf(id) !== 'paint') s.prepare({ k: 2, v3: 1 });
   const { n, lab, bg } = regions(s.pg);
   assert.ok(n > 1 && bg && !lab.includes(0), id + ': missing area');
   assert.equal(s.area(998, 998), bg, id + ': outside');
@@ -47,7 +47,7 @@ for (const id of ids) {
   const ops = [];
   for (let r = 1; r <= n; r++) if (r !== bg) {
     assert.ok(s.all[r], id + ': unreachable region ' + r);
-    ops.push({ f: r, c: '#' + (0x880000 + r).toString(16), bkg: 1, v2: 1 });
+    ops.push({ f: r, c: '#' + (0x880000 + r).toString(16), bkg: 1, v2: 1, v3: 1 });
   }
   s.play(ops);
   const bytes = s.layer().getImageData(0, 0, 500, 500).data;
@@ -66,7 +66,7 @@ for (const id of ids) {
     s: step.si, w: 28, guide: .65, ...(hand.mode === 'dark' ? { b: 2 } : { c: 3 }),
     p: run.p.flatMap(([x, y], j) => [Math.round(x + 9*Math.sin(j*.7)), Math.round(y + 9*Math.cos(j*.5))])
   })));
-  hand.prepare({ k: 3 });
+  hand.prepare({ k: 3, v3: 1 });
   checkHorizon(hand);
   const g = regions(hand.pg);
   let missed = 0, inside = 0;

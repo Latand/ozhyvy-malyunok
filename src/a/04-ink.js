@@ -109,10 +109,11 @@ class Sheet {
     if (!this.dry) this.outlines(mark);
     this.ops.push(mark); this.dg = this.dn;
     if (this.only) return;
-    this.areas(mark.k === 2 ? colourPage(this.pic) : drawnPage(this, mark));
+    this.areas(mark.k === 2 ? colourPage(this.pic, !!mark.v3) : drawnPage(this, mark));
     this.pc = newCanvas(this.ink.width, this.ink.height); this.unit(this.pc.getContext('2d'));
   }
   outlines(mark) {
+    if (mark.k === 4) return;
     const page = colourPage(this.pic), full = mark.k === 2;
     const layer = lineSheet(page, Math.round(1000 * this.k), this.mode === 'dark' ? '#ede6ff' : DARKLINE,
       full ? null : p => !p.s, false, this.only, full ? 1 : .8);
@@ -165,8 +166,11 @@ class Sheet {
   }
   begin(o) {
     this.catchUp(); o.p = o.p || []; o._n = 0; o._l = o.h || 0; o._k = 0;
-    if (this.mode === 'paint' && this.pg.modern) o.v2 = 1;
-    if (o.guide && this.st && this.st[o.s]) { o._guide = traceGuide(this.st[o.s], o.guide); o._path = []; }
+    if (this.mode === 'paint' && this.pg.modern) {
+      o.v2 = 1;
+      if (this.pg.least === 25) o.v3 = 1;
+    }
+    if (o.guide && this.st && this.st[o.s]) { o._guide = traceGuide(this.st[o.s], o.guide, o.a); o._path = []; }
     this.ops.push(o); return o;
   }
   add(o, x, y) {
@@ -180,10 +184,17 @@ class Sheet {
     const X = p[i * 2], Y = p[i * 2 + 1], ax = i ? p[i * 2 - 2] : X, ay = i ? p[i * 2 - 1] : Y, len = Math.hypot(X - ax, Y - ay);
     const m0 = i > 1 ? [(p[i * 2 - 4] + ax) / 2, (p[i * 2 - 3] + ay) / 2] : [ax, ay], m1 = i ? [(ax + X) / 2, (ay + Y) / 2] : [X, Y];
     if (this.dry) { if (end) return; o._l += len; if (o.m) this.reveal(o, ax, ay, X, Y); else this.note(o, ax, ay, X, Y, len); return; }
-    const line = (t, w) => { t.lineWidth = w; t.beginPath(); if (end) { t.moveTo(m1[0], m1[1]); t.lineTo(X, Y); } else if (!i) { t.moveTo(X, Y); t.lineTo(X + .1, Y); } else { t.moveTo(m0[0], m0[1]); t.quadraticCurveTo(ax, ay, m1[0], m1[1]); } t.stroke(); };
+    const line = (t, w, k = 1, x = 0, y = 0) => {
+      t.lineWidth = w * k; t.beginPath();
+      if (end) { t.moveTo((m1[0] - x) * k, (m1[1] - y) * k); t.lineTo((X - x) * k, (Y - y) * k); }
+      else if (!i) { t.moveTo((X - x) * k, (Y - y) * k); t.lineTo((X + .1 - x) * k, (Y - y) * k); }
+      else { t.moveTo((m0[0] - x) * k, (m0[1] - y) * k); t.quadraticCurveTo((ax - x) * k, (ay - y) * k, (m1[0] - x) * k, (m1[1] - y) * k); }
+      t.stroke();
+    };
     if (o.r === undefined || o.m) { const h = o.w * (o.b === undefined ? .5 : 1.4) + 4, k = this.k, j = Math.max(0, i - 3); let a = 1e9, b = 1e9, e = -1e9, d = -1e9; for (let n = j; n <= i; n++) { a = Math.min(a, p[n * 2]); e = Math.max(e, p[n * 2]); b = Math.min(b, p[n * 2 + 1]); d = Math.max(d, p[n * 2 + 1]); } this.touch((a - h - this.box.x) * k, (b - h - this.box.y) * k, (e - a + h * 2) * k, (d - b + h * 2) * k); }
     if (o.m) { if (!end) { this.reveal(o, ax, ay, X, Y); o._l += len; } return; }
-    if (o.e) { c.save(); c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; line(c, o.w); c.restore(); }
+    // Some Skia builds clip destination-out strokes when the context is scaled down.
+    if (o.e) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; line(c, o.w, this.k, this.box.x, this.box.y); c.restore(); }
     else if (o.r !== undefined) {
 const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) - q, Math.min(m0[1], ay, m1[1], Y) - q, Math.max(m0[0], ax, m1[0], X) + q, Math.max(m0[1], ay, m1[1], Y) + q]; if (this.qu && this.qu.o !== o) this.flush(); const u = this.qu; if (!u) this.qu = { o, b, i: [[i, end]] }; else { u.i.push([i, end]); u.b = [Math.min(u.b[0], b[0]), Math.min(u.b[1], b[1]), Math.max(u.b[2], b[2]), Math.max(u.b[3], b[3])]; }
     } else if (o.b === undefined) { c.strokeStyle = CO(o.c); line(c, o.w); }
@@ -216,7 +227,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   }
   /* remember what the stroke has covered */
   note(o, ax, ay, X, Y, len) {
-    if (this.mute || o.join) return;
+    if (this.mute || o.join || o.learn >= 3) return;
     if (o.r !== undefined || o.z || this.mode === 'paint') {
       if (!this.grid) return;
       // A custom colour needs eight RGB comparisons, just once per colour change.
@@ -305,7 +316,8 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   wipe(r) { const B = this.box; this.inside(r, this.span(r), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); this.setArea(r, 0); }
   /* put a whole saved drawing on the sheet */
   play(ops) {
-    if (this.mode === 'paint' && !this.ops.length && ops.length && !ops[0].v2) this.areas(this.pic);
+    if (this.mode === 'paint' && !this.ops.length && ops.length && !ops[0].v3)
+      this.areas(ops[0].v2 ? colourPage(this.pic, false) : this.pic);
     for (const o of ops) {
       if (o.k >= 2) { this.prepare(o); continue; }
       if (o.k) { this.mark(); continue; } if ((o.r !== undefined || o.f !== undefined || o.x !== undefined || o.z) && !this.pg) continue;

@@ -17,7 +17,7 @@ function fir(c, x, y, s) { c.fillStyle = '#8a5a3a'; c.fillRect(x - s * .05, y - 
 const xBtn = s => { const b = W < 600 ? 48 : 58; return { x: W - b / 2 - 14, y: b / 2 + 14, r: b / 2 + 6, b, tap: () => { Snd.pop(0); go(Gallery); } }; };
 const drawX = (c, b) => roundBtn(c, b.x, b.y, b.b, 'x', pressed === b.x + ',' + b.y);
 /* which kind of play a picture has. mine: straight from the drawing screen */
-function playIt(id) { const p = PICS[id].play, s = p === 'house' ? House : p === 'sea' || p === 'field' || p === 'night' ? Horizon : Catch; s.id = id; Snd.pop(8); go(s); }
+function playIt(id) { const p = ownLesson(Box.shown(id)?.o || []) >= 3 ? 'free' : PICS[id].play, s = p === 'house' ? House : p === 'sea' || p === 'field' || p === 'night' ? Horizon : Catch; s.id = id; Snd.pop(8); go(s); }
 const kindOf = id => { const p = PICS[id].play, m = modeOf(id); return m === 'dark' ? 'night' : p === 'swim' ? 'sea' : p === 'fly' ? 'sky' : id[0] === 'k' ? 'candy' : ['meadow', 'winter'][(id.charCodeAt(2) + id.length) % 2]; };
 const SIDE = new Set(['m_pes', 'm_ryb', 'm_lys', 'm_cher', 'r_kit', 'r_pes', 'r_slon', 'r_yed', 'r_kyt', 'k_dovg']), isSide = id => SIDE.has(id) || !!PICS[id].side;
 
@@ -71,6 +71,9 @@ const Catch = {
   },
   friend() { if (this.pals.length >= 3) return; const used = [this.id, ...this.pals.map(p => p.id)], mine = herOnes(this.id).filter(i => !used.includes(i)).slice(0, 6).filter(i => Views.handy(i)), ready = ['vuhastyk', 'm_kit', 'k_puh', 'r_ved', 'm_met', 'k_hmar'].filter(i => !used.includes(i)), id = mine[0] || ready[0]; this.pals.push({ id, x: this.pals.length % 2 ? W + 60 : -60, y: this.gy, s: sprite(id, clamp(this.h * .52 / 900 * DPR, .2, .7), mine[0] ? Box.shown(id) : null) }); },
   down(p) { this.touch = p; this.goal = null; this.last = T; }, move(p) { this.last = T; },
-  up(p) { if (this.touch === p) this.touch = null; this.last = T; if (T - p.t < .28 && !p.far) { const [mx, my] = this.mid(), on = Math.abs(p.x - mx) < this.w * .5 && Math.abs(p.y - my) < this.h * .55; if (!on) this.goal = [p.x, p.y, T + 4]; if (!this.free && !this.z && (on || p.y < my)) { this.vy = 640 + Math.min(220, H * .2); this.z = .1; Snd.hop(voice(this.id)); } else if (this.free && on) { this.ate = T; Snd.hop(voice(this.id)); } } },
+  up(p) { if (this.touch === p) this.touch = null; this.last = T;
+    // A small finger often slides from the parachute to its treat.
+    const swipe = !this.free && this.items.some(i=>Math.abs(p.x-i.x)<this.ts*.65 && Math.abs(p.y-i.y)<this.ts*.75 && Math.abs(p.x0-i.x)<this.ts && Math.abs(p.y0-i.y)<this.ts*2.3);
+    if ((T - p.t < .35 && !p.far) || (swipe && T-p.t < .75)) { const [mx, my] = this.mid(), on = Math.abs(p.x - mx) < this.w * .5 && Math.abs(p.y - my) < this.h * .55; if (!on) this.goal = [p.x, p.y, T + 4]; if (!this.free && !this.z && (on || p.y < my)) { this.vy = 640 + Math.min(220, H * .2); this.z = .1; Snd.hop(voice(this.id)); } else if (this.free && on) { this.ate = T; Snd.hop(voice(this.id)); } } },
   cancel(p) { if (this.touch === p) this.touch = null; },
 };

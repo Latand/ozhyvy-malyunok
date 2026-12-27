@@ -34,9 +34,9 @@ const pos = (e, r) => { r = r && r.width ? r : main.getBoundingClientRect(); ret
 function down(e) {
   if (e.button) return; e.preventDefault(); Snd.on(); const q = pos(e), p = { id: e.pointerId, x: q.x, y: q.y, x0: q.x, y0: q.y, t: T, type: e.pointerType, alone: ptrs.size === 0 };
   try { main.setPointerCapture(e.pointerId); } catch (z) { /* fine without */ } if (!p.alone) for (const o of ptrs.values()) o.alone = false; ptrs.set(e.pointerId, p);
-  if (scr === Draw && !p.alone && Draw.startPinch(p)) return;
+  if (scr === Draw && !Draw.menu && !p.alone && Draw.startPinch(p)) return;
   if (scr === Draw && Draw.act) { scr.down(p); return; }
-  const b = (scr.btns || []).find(b => Math.hypot(b.x - q.x, b.y - q.y) < b.r); if (b && !b.off && !(scr === Draw && T - Draw.lastLift < (b.q ? .12 : .4))) { p.btn = b; pressed = b.x + ',' + b.y; return; }
+  const b = (scr.btns || []).find(b => b.w && b.h ? Math.abs(b.x-q.x)<b.w/2 && Math.abs(b.y-q.y)<b.h/2 : Math.hypot(b.x - q.x, b.y - q.y) < b.r); if (b && !b.off && !(scr === Draw && !Draw.menu && Draw.onPaper(q) && T - Draw.lastLift < (b.q ? .12 : .4))) { p.btn = b; pressed = b.x + ',' + b.y; return; }
   if (b && !b.off) { p.dead = 1; return; } scr.down(p);
 }
 function move(e) {
@@ -59,7 +59,7 @@ function start(keep) {
   const [h, more] = hash; if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (test) { Tempo.many = more !== 'tempo'; Tempo.full = more === 'menu'; Tempo.dpr = more === 'many2' ? 2 : 0; Tempo.start(); } } if (hash.includes('lag')) Lag.start();      // address#m_zay opens the bunny
   main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);
   main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY);
-    else if (scr === Draw && !Draw.act && !Draw.pan && !Draw.sh.todo && !Draw.late && Draw.onPaper(pos(e))) {
+    else if (scr === Draw && !Draw.act && !Draw.menu && !Draw.pan && !Draw.sh.todo && !Draw.late && Draw.onPaper(pos(e))) {
       const {x, y} = pos(e); Draw.zoomAt(Draw.zoom * Math.exp(-e.deltaY * .002), x, y);
     } }, { passive: false });
   for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); if (n === 'touchend') Snd.on(); if (n === 'touchstart' || n === 'touchmove') prune(e); }, { passive: false });

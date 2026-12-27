@@ -162,16 +162,18 @@ function steps(pic) {
 /* --- places to colour: number every closed area of the black and white sheet --- */
 /* Versioned colouring pages. Legacy saves use their original numbered regions.
    The scenery's invisible card also contains construction marks: keep just the frame. */
-function colourPage(pic) {
-  if (!pic._page) {
+function colourPage(pic, fine = true) {
+  // Keep IDs stable for the first generation of gap-closing pages.
+  const slot = fine ? '_finePage' : '_page';
+  if (!pic[slot]) {
     const parts = pic.parts.map(p => {
       if (p.role === 'frame' && p.no) return { ...p, no: 0, d: [p.d[0]] };
       return p.colourD ? { ...p, d: p.colourD } : p;
     });
     if (pic.colourJoins) parts.push({ d: pic.colourJoins, i: parts.length });
-    pic._page = { id: pic.id, parts, modern: true, least: 40 };
+    pic[slot] = { id: pic.id, parts, modern: true, least: fine ? 25 : 40 };
   }
-  return pic._page;
+  return pic[slot];
 }
 
 /* Close hairline breaks in the barrier, then restore the original thickness.
@@ -200,6 +202,11 @@ function regions(pic) {
   const open = new Uint8Array(N), lab = new Uint16Array(N);
   for (let i = 0; i < N; i++) open[i] = im[i * 4] > 128 ? 1 : 0;
   if (pic.modern) sealGaps(open);
+  if (pic.walls && pic.modern) {
+    pic.barrier = new Uint8Array(GN*GN);
+    for(let y=0;y<GN;y++) for(let x=0;x<GN;x++)
+      pic.barrier[y*GN+x]=1-open[(y*2+1)*RN+2*x+1];
+  }
   let n = 0, h = 0, t = 0;
   // Keep the neighbour order stable: old saves refer to these IDs by number.
   const add = (i, id, flood) => {
@@ -220,6 +227,24 @@ function regions(pic) {
     if (t < (pic.least || 60)) { for (let k = 0; k < t; k++) { lab[q[k]] = 0; open[q[k]] = 0; } }
     else size[++n] = t;
   }
+  // A stroke across a blank page can divide the background into several
+  // pieces. A paper edge is not a wall. Keep all open pieces unfillable.
+  let outside = 0;
+  if (pic.freehand) {
+    const ids = new Uint16Array(n+1);
+    for (let i=0;i<RN;i++) {
+      ids[lab[i]] = ids[lab[N-1-i]] = ids[lab[i*RN]] = ids[lab[(i+1)*RN-1]] = 1;
+    }
+    ids[0] = 0;
+    const old = size.slice();
+    outside = 1; size.length = 2; size[1] = 0;
+    for (let j=1;j<=n;j++) {
+      if (ids[j]) size[1] += old[j];
+      else { ids[j] = size.length; size.push(old[j]); }
+    }
+    for (let i=0;i<N;i++) lab[i] = ids[lab[i]];
+    n = size.length-1;
+  }
   // Lines belong to the nearest area, so paint reaches under the ink.
   h = t = 0;
   for (let i = 0; i < N; i++) if (lab[i]) {
@@ -227,5 +252,5 @@ function regions(pic) {
     if ((cx > 0 && !lab[i-1]) || (cx < RN-1 && !lab[i+1]) || (i >= RN && !lab[i-RN]) || (i < N-RN && !lab[i+RN])) q[t++] = i;
   }
   expand(false);
-  return pic._rg = { lab: n > 255 ? lab : new Uint8Array(lab), n, size, bg: lab[0] };
+  return pic._rg = { lab: n > 255 ? lab : new Uint8Array(lab), n, size, bg: outside || lab[0] };
 }

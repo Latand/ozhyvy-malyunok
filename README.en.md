@@ -28,9 +28,13 @@
 
 All 81 pictures support colouring. For 67 of them you can also trace the outline first. The other 14 open as ready-made colouring pages.
 
-- The **pencil** starts tracing. Small nudges help follow the highlighted line. Progress uses the original finger path.
+- The **pencil** starts tracing. Nudges towards the highlighted line fade with accuracy and increase gently on retries. Progress uses the original finger path.
+- Tap the **three connected dots** at the top to choose a solid outline, dashes, dots, copying, drawing from memory or immediate colouring. You can also switch back from a blank colouring sheet on any of the 67 traceable pictures.
+- In **copy** mode, tap the sample to enlarge it and switch corners. In **memory** mode, the sample disappears after four seconds. The **eye** shows or hides it again. Both modes support filling the outlines you drew and playing as your own character.
 - The **skip arrows** complete one outline. The **brush** completes the remaining outlines and keeps your strokes. Choose it directly from the gallery to start colouring immediately.
 - The **bucket** fills or recolours an enclosed region. Tiny gaps seal automatically. Tapping the open background leaves it unchanged.
+- If the bucket finds a gap, pulsing dots show where to connect the ends. A temporary tint shows where paint could escape through larger gaps. Before applying any paint, tap the **pencil** beside the gap to repair the outline, then tap the brush again.
+- Hold a fingertip still with the fine brush or bucket to bring up a **magnified view** with a crosshair. The medium brush narrows automatically for small details.
 - The **smallest brush size** lets you paint precise details without auto-filling the remaining area.
 - The **magnifier** cycles through 2×, 4× and the original scale. Use the **hand** to pan. Two-finger gestures and the mouse wheel work too.
 
