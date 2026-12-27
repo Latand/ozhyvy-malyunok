@@ -56,7 +56,7 @@ function sprite(id, k, src, only, edge = 1, have) {
   }
   sh.whole1 = !!src.d; sh.tints(c, only, 1); c.drawImage(lay, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2); sh.tints(c, only, 2); if (ink !== sh.ink) free(ink); return done();
 }
-const hasPaint = sh => !!sh.pc && sh.ops.some(o => o.r !== undefined || o.f !== undefined);
+const hasPaint = sh => !!sh.pc && sh.ops.some(o => !o.e && (o.r !== undefined || o.f !== undefined));
 /* which part each colouring area belongs to */
 function areaParts(pic) {
   if (pic._ap) return pic._ap; const g = regions(pic), out = new Array(g.n + 1), best = new Array(g.n + 1).fill(-1), X = [], Y = [];

@@ -38,6 +38,17 @@ All 81 pictures support colouring. For 67 of them you can also trace the outline
 - The **smallest brush size** lets you paint precise details without auto-filling the remaining area.
 - The **magnifier** cycles through 2×, 4× and the original scale. Use the **hand** to pan. Two-finger gestures and the mouse wheel work too.
 
+### Patterns and outlines
+
+Tap the **heart and star button next to the bucket**. Choose a pattern and colour, then paint by hand or use the bucket to fill a whole region. The button shows your current pattern. Choose **Без узору** or tap any regular brush to leave pattern mode.
+
+The brush and eraser stay inside the area where you first touched the page. If you cross its outline, painting resumes when you come back. Lift your finger and start another stroke to switch regions.
+
+<img src="docs/vizerunky-menu.png" alt="Eight patterns and a solid colour" width="400">
+<img src="docs/vizerunky.png" alt="Kitten with stars, dots and a heart-patterned scarf" width="400">
+
+### Brushes and colours
+
 There are 14 brushes including marker, watercolour, chalk, fur, glitter, rainbow, stars, bubbles, neon, spray, flowers, knitting, stitched leather and scales. Glitter twinkles and bubbles rise.
 
 <img src="docs/kolory.webp" alt="The colour picker: skin tones, all colours and the last five" width="400">

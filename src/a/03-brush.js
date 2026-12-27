@@ -73,7 +73,7 @@ function brush(t, o, i, end) {
     spot(x, y, w * .46, tint(C, '#2a0f4a', .34)); if (n) { const q = [x - Math.cos(a) * w * .2, y - Math.sin(a) * w * .2, a]; o._q = (o._q || []).concat([q]).slice(-3); }
     for (const [sx, sy, g] of o._q || []) for (const v of [-1, 1]) { const f = g - v * .62; t.fillStyle = v < 0 ? tint(C, '#ffffff', .22) : C; t.beginPath(); for (const k of [-1, 1]) { const d = k * w * .23 + v * w * .1, ex = sx - Math.sin(g) * d, ey = sy + Math.cos(g) * d; t.moveTo(ex + Math.cos(f) * w * .19, ey + Math.sin(f) * w * .19); t.ellipse(ex, ey, w * .19, w * .085, f, 0, 7); } t.fill(); }
   });
-  else line(C, 1);
+  else line(o.e ? '#000' : o.pat ? patternPaint(t,o.pat,o.c) : C, 1);
 }
 const ONCE = new Set([6, 10]);                 // brushes that can paint a saved stroke in one go
 /* only a touch, no stroke */

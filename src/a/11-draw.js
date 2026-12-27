@@ -1,11 +1,12 @@
 /* The drawing screen: colours down the left side, the rubber at the bottom, one picture on the paper. */
 const Draw = {
   ...lensTools,
+  ...patternTools,
   ...spillTools,
   ...lessonTools,
   ...drawingTools,
   size: 1, clock: 0, cust: '#19b5a5', last: [], pan: null,
-  br: 0, stage: 0, bs: [],
+  br: 0, pat: 0, stage: 0, bs: [],
   open(id, paintNow = false, traceNow = false) {
     if (scr === Draw) { Draw.leave(); scr = null; }
     this.id = id; go(this);
@@ -66,6 +67,7 @@ const Draw = {
     this.sheet(c, m, dark); this.look2(dt, pic); this.face(c, pic, dark); c.restore(); this.hops = false; this.round(c);
     this.palette(c); if (this.rub && this.act && this.act.ink) this.ring(c);
     this.hand(c); this.buttons(c); this.warning(c);
+    if (this.menu === 'patterns') { this.swatches(c); return; }
     if (this.menu) { this.guideChoices(c); return; }
     if (this.pan) { this.btns = []; this.drawPanel(c); } Fx.draw(c, dt); this.lens(c);
   },
@@ -106,8 +108,8 @@ const Draw = {
   /* she is drawing now, or has just lifted the finger: nothing else on the sheet moves, so the finger gets all the time */
   quick(c, dark, pic, dt) {
     const a = this.act, sh = this.sh, P = this.P, joy = this.fin || this.cheerAt, busy = this.busy = !!a || !!sh.todo || !!this.nx || T - this.touched < 1.2;
-    const key = [busy, this.menu, this.lesson, T<this.peek, !!sh.todo, !!this.late, this.stage, this.bucket, this.dragPaper, this.zoom, this.ox, this.oy, this.cur, this.fin, this.cheerAt, W, H, DPR, this.sel === null, !!this.pan, sh.st ? sh.st.filter(v => v.done).length : 0].join(), same = key === this.qkey && sh === this.qsh; this.qkey = key; this.qsh = sh;
-    const pal = [this.sel, this.rub, this.br, this.cust, this.last.join(), this.pslot, this.pbr].join(), but = [this.personal() && sh.ops.length,sh.ops.length > 0, this.next2.length > 0, this.size, this.seen(), pressed, this.fin ? T > this.fin + .9 : this.stage === 2 && this.painted()].join(), pal0 = this.qpal, but0 = this.qbut; this.qpal = pal; this.qbut = but;
+    const key = [busy, this.menu, this.pat, this.lesson, T<this.peek, !!sh.todo, !!this.late, this.stage, this.bucket, this.dragPaper, this.zoom, this.ox, this.oy, this.cur, this.fin, this.cheerAt, W, H, DPR, this.sel === null, !!this.pan, sh.st ? sh.st.filter(v => v.done).length : 0].join(), same = key === this.qkey && sh === this.qsh; this.qkey = key; this.qsh = sh;
+    const pal = [this.sel, this.rub, this.br, this.pat, this.cust, this.last.join(), this.pslot, this.pbr].join(), but = [this.personal() && sh.ops.length,sh.ops.length > 0, this.next2.length > 0, this.size, this.seen(), pressed, this.fin ? T > this.fin + .9 : this.stage === 2 && this.painted()].join(), pal0 = this.qpal, but0 = this.qbut; this.qpal = pal; this.qbut = but;
     if (this.menu || this.spill || T<this.peek || !busy || !same || still || sh.todo || this.late || this.pan || (this.sel === null && !this.rub) || (joy && T - joy < 2) || T - this.t0 < 1.3 || (this.shown > 0 && T - this.shown < 1)) { sh.dirt = null; this.qfx = null; this.qrub = null; this.eyeN = 0; this.eyed = null; return false; }
     this.goal = null; const u = this.u, R = [], add = (x, y, X, Y) => { x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); X = Math.min(W, Math.ceil(X)); Y = Math.min(H, Math.ceil(Y)); if (X > x && Y > y) R.push([x, y, X, Y]); };
     if (sh.dirt) { const d = sh.dirt, k = 1 / sh.k * u; add(Math.max(P.x, this.ox + sh.box.x*u + d[0]*k - 3), Math.max(P.y, this.oy + sh.box.y*u + d[1]*k - 3), Math.min(P.x + P.w, this.ox + sh.box.x*u + d[2]*k + 3), Math.min(P.y + P.h, this.oy + sh.box.y*u + d[3]*k + 3)); sh.dirt = null; }
@@ -154,7 +156,7 @@ const Draw = {
   /* the column of colours and brushes stands still nearly always: then it is one picture */
   palette(c) {
     if (tall() || this.later || T - this.t0 < 3.6 || (this.sel === null && !this.rub)) { this.column(c); return; }
-    const key = [this.id, this.stage, W, H, DPR, this.bucket, this.dragPaper, this.sel, this.rub, this.br, this.cust, this.last.join(), this.pslot, this.pbr].join(); if (!this.colP || this.colKey !== key) { const w = Math.ceil((colW() + 12) * DPR), h = main.height; if (!this.colP || this.colP.width !== w || this.colP.height !== h) { free(this.colP); this.colP = newCanvas(w, h); } const z = this.colP.getContext('2d'); z.setTransform(1, 0, 0, 1, 0, 0); z.clearRect(0, 0, w, h); z.setTransform(DPR, 0, 0, DPR, 0, 0); this.column(z); this.colKey = this.later ? '' : key; }
+    const key = [this.id, this.stage, W, H, DPR, this.bucket, this.dragPaper, this.sel, this.rub, this.br, this.pat, this.cust, this.last.join(), this.pslot, this.pbr].join(); if (!this.colP || this.colKey !== key) { const w = Math.ceil((colW() + 12) * DPR), h = main.height; if (!this.colP || this.colP.width !== w || this.colP.height !== h) { free(this.colP); this.colP = newCanvas(w, h); } const z = this.colP.getContext('2d'); z.setTransform(1, 0, 0, 1, 0, 0); z.clearRect(0, 0, w, h); z.setTransform(DPR, 0, 0, DPR, 0, 0); this.column(z); this.colKey = this.later ? '' : key; }
     lay1(c, this.colP);
   },
   column(c) {
@@ -171,7 +173,7 @@ const Draw = {
     }
     if (this.stage === 2) {
       if (tall()) { c.fillStyle = SECT[sectOf(this.id)].side; c.fillRect(colB(), H - 118, W - colB(), 118); } else { c.fillStyle = 'rgba(255,255,255,.22)'; c.fillRect(colB(), 0, colW() - colB(), H); }
-      let made = 0; this.later = 0; const col = this.hue(); for (const b of this.bs) { const on = !this.rub && !this.bucket && !this.dragPaper && this.br === b.i, k = back((T - this.t0) * 4 - b.i * .1) * (on ? 1.1 : this.pbr === b.i ? .9 : 1); if (k <= 0) continue; c.save(); c.translate(b.x, b.y); c.scale(k, k); if (on) { disc(c, 0, 0, b.r + 5, this.seen()); disc(c, 0, 0, b.r + 2, '#fff'); } disc(c, 0, 0, b.r, this.seen() !== CO(col) ? '#b9aed6' : on ? '#ffffff' : 'rgba(255,255,255,.86)'); const q = b.r * 1.86; c.save(); disc(c, 0, 0, b.r); c.clip(); const px = Math.ceil(q * DPR), ready = icons[b.i + '|' + col + '|' + px]; if (ready || !b.im || !b.im.width || !made++) b.im = ready || brushIcon(b.i, col, px); else this.later = 1; c.drawImage(b.im, -q / 2, -q / 2, q, q); c.restore(); c.restore(); }
+      let made = 0; this.later = 0; const col = this.hue(); for (const b of this.bs) { const on = !this.rub && !this.bucket && !this.dragPaper && !this.pat && this.br === b.i, k = back((T - this.t0) * 4 - b.i * .1) * (on ? 1.1 : this.pbr === b.i ? .9 : 1); if (k <= 0) continue; c.save(); c.translate(b.x, b.y); c.scale(k, k); if (on) { disc(c, 0, 0, b.r + 5, this.seen()); disc(c, 0, 0, b.r + 2, '#fff'); } disc(c, 0, 0, b.r, this.seen() !== CO(col) ? '#b9aed6' : on ? '#ffffff' : 'rgba(255,255,255,.86)'); const q = b.r * 1.86; c.save(); disc(c, 0, 0, b.r); c.clip(); const px = Math.ceil(q * DPR), ready = icons[b.i + '|' + col + '|' + px]; if (ready || !b.im || !b.im.width || !made++) b.im = ready || brushIcon(b.i, col, px); else this.later = 1; c.drawImage(b.im, -q / 2, -q / 2, q, q); c.restore(); c.restore(); }
     }
   },
   /* a round scribble, the way she drew the colours */
@@ -220,8 +222,8 @@ const Draw = {
     c.save(); rbox(c, p.fx, p.fy, p.fw, p.fh, 14); c.clip(); c.imageSmoothingEnabled = true; c.drawImage(this.pan.cv, p.fx, p.fy, p.fw, p.fh); c.restore(); if (this.pan.c) { const up = this.pan.y - 62 >= this.P.y + 46, x = up ? clamp(this.pan.x, p.x + 30, p.x + p.w - 30) : this.pan.x + (this.pan.x > p.x + p.w / 2 ? -78 : 78), y = up ? this.pan.y - 62 : Math.max(this.P.y + 46, this.pan.y); disc(c, x, y, 40, '#fff'); disc(c, x, y, 34, this.pan.c); disc(c, this.pan.x, this.pan.y, 9, '#fff'); disc(c, this.pan.x, this.pan.y, 6, this.pan.c); } c.restore();
   },
   choose(col) { this.pan = null; if (!col) return; this.cust = col; this.sel = 9; this.rub = false; if (!this.shown) this.shown = -9; this.last = [col, ...this.last.filter(v => v !== col)].slice(0, 5); this.colAt = T; Snd.pop(6); this.prefs(); },
-  prefs() { if (Box.off) return; try { localStorage.setItem('ozhyvy-pref', JSON.stringify({ last: this.last, cust: this.cust, size: this.size, br: this.br })); } catch (e) { /* only a convenience */ } },
-  recall() { try { const v = JSON.parse(localStorage.getItem('ozhyvy-pref') || '{}'), ok = q => typeof q === 'string' && /^#[0-9a-f]{6}$/.test(q); this.last = (Array.isArray(v.last) ? v.last : []).filter(ok).slice(0, 5); if (ok(v.cust)) this.cust = v.cust; if ([0, 1, 2].includes(v.size)) this.size = v.size; if (v.br >= 0 && v.br < 14) this.br = Math.floor(v.br); } catch (e) { /* the usual colours */ } },
+  prefs() { if (Box.off) return; try { localStorage.setItem('ozhyvy-pref', JSON.stringify({ last: this.last, cust: this.cust, size: this.size, br: this.br, pat: this.pat })); } catch (e) { /* only a convenience */ } },
+  recall() { try { const v = JSON.parse(localStorage.getItem('ozhyvy-pref') || '{}'), ok = q => typeof q === 'string' && /^#[0-9a-f]{6}$/.test(q); this.last = (Array.isArray(v.last) ? v.last : []).filter(ok).slice(0, 5); if (ok(v.cust)) this.cust = v.cust; if ([0, 1, 2].includes(v.size)) this.size = v.size; if (v.br >= 0 && v.br < 14) this.br = Math.floor(v.br); if (Number.isInteger(v.pat) && v.pat >= 0 && v.pat <= PATTERNS.length) this.pat = v.pat; } catch (e) { /* the usual colours */ } },
   /* --- back and forward: every action is remembered as the list of strokes before it --- */
   list() { const a = this.sh.ops.slice(); if (this.sh.st) a.done = this.sh.st.map(v => v.done); return a; },
   step() {                                         // called before something changes
@@ -290,7 +292,7 @@ const Draw = {
     this.stopWarning();
     if (this.menu) { this.menu = false; this.qkey = ''; p.dead = 1; return; }
     if (T < this.peek) { this.peek = 0; this.qkey = ''; }
-    this.touched = T; if (this.pan) { const q = this.panel(); if (p.x > q.x && p.x < q.x + q.w && p.y > q.y && p.y < q.y + q.h) { p.pan = 1; this.hover(p); return; } this.pan = null; p.dead2 = 1; if (p.x > colW() && !(tall() && p.y > H - 118)) return; const w = this.slots.find(v => v.i === 9); if (Math.hypot(w.x - p.x, w.y - p.y) < w.r * 1.25) return; } if (p.x < colW() || (this.bs.length && tall() && p.y > H - 118)) { let b = this.slots[0], m = 1e9; for (const q of this.bs) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < m) { m = d; b = q; } } const br = m; for (const s of this.slots) { const d = Math.hypot(s.x - p.x, (s.y - p.y)); if (d < m) { m = d; b = s; } } if (this.slots.includes(b)) this.pick(b.i); else { this.bucket = this.dragPaper = false; this.br = this.pbr = b.i; this.prefs(); this.rub = false; if (this.sel === null) this.sel = 6; if (!this.shown) this.shown = -9; Snd.pop(b.i % 8); } p.pal = 1; return; }
+    this.touched = T; if (this.pan) { const q = this.panel(); if (p.x > q.x && p.x < q.x + q.w && p.y > q.y && p.y < q.y + q.h) { p.pan = 1; this.hover(p); return; } this.pan = null; p.dead2 = 1; if (p.x > colW() && !(tall() && p.y > H - 118)) return; const w = this.slots.find(v => v.i === 9); if (Math.hypot(w.x - p.x, w.y - p.y) < w.r * 1.25) return; } if (p.x < colW() || (this.bs.length && tall() && p.y > H - 118)) { let b = this.slots[0], m = 1e9; for (const q of this.bs) { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < m) { m = d; b = q; } } const br = m; for (const s of this.slots) { const d = Math.hypot(s.x - p.x, (s.y - p.y)); if (d < m) { m = d; b = s; } } if (this.slots.includes(b)) this.pick(b.i); else { this.bucket = this.dragPaper = false; this.pat = 0; this.br = this.pbr = b.i; this.prefs(); this.rub = false; if (this.sel === null) this.sel = 6; if (!this.shown) this.shown = -9; Snd.pop(b.i % 8); } p.pal = 1; return; }
     if (!this.onPaper(p)) { p.dead = 1; return; }
     if (this.personal() && !this.dragPaper && !this.inSquare(p)) { p.dead=1; return; }
     if (this.sh.todo || this.late) { this.waitForInk(p); return; }
@@ -303,12 +305,20 @@ const Draw = {
     if (this.sh.todo || this.late) { this.waitForInk(p); return; }
     if (this.bucket) { p.pour = true; return; }
     p.redos = this.next2; p.changed = this.changed; p.cur = this.cur;
-    const col = this.stage === 2; if (this.sel === null) this.pick(this.mode === 'dark' && !col ? 0 : 6); this.step(); this.act = p; p.len = 0; p.away = 0; p.mv = T; this.pend = 0; this.pslot = -1; const [x, y] = this.U(p), o = {}; if (this.mode === 'dark' && !col) o.b = this.sel === 9 ? 0 : this.sel; else o.c = this.hue(); o.w = Math.max(4, Math.round(this.wid / Math.sqrt(this.zoom)));
-    if (this.rub) { this.jobs = this.jobs.filter(j => !j(1)); delete o.b; delete o.c; o.e = 1; o.w = Math.round(this.wid2()); if (col && this.mode !== 'paint') o.z = 1; p.area = col ? this.sh.area(x, y) : 0; }
-    else if (col) { o.r = this.size === 0 ? this.sh.area(x, y) : this.sh.near(x, y, Math.max(16 / this.u, 20 / this.zoom)); p.here = this.sh.area(x, y); p.hit = 0; p.out = p.here === regions(this.sh.pg).bg || o.r !== p.here || (this.sh.all[p.here] * 16 * this.u * this.u > 1600 && this.sh.edge(x, y, 6 / this.u, o.r)); if (this.br) o.t = this.br;
+    const col = this.stage === 2; if (this.sel === null) this.pick(this.mode === 'dark' && !col ? 0 : 6); this.step(); this.act = p; p.len = 0; p.mv = T; this.pend = 0; this.pslot = -1; const [x, y] = this.U(p), o = {}; if (this.mode === 'dark' && !col) o.b = this.sel === 9 ? 0 : this.sel; else o.c = this.hue(); o.w = Math.max(4, Math.round(this.wid / Math.sqrt(this.zoom)));
+    // Pick once from the actual contact point. Even a large brush stays
+    // inside this mask until the pointer is lifted, cancelled or replaced.
+    if (col) o.r = this.sh.area(x,y);
+    if (this.rub) {
+      this.jobs = this.jobs.filter(j => !j(1));
+      delete o.b; delete o.c; o.e = 1; o.w = Math.round(this.wid2());
+      if (col && this.mode !== 'paint') o.z = 1;
+    } else if (col) {
+      if (this.pat) o.pat = this.pat;
+      else if (this.br) o.t = this.br;
       o.w = this.paintWidth(o.r);
-      if (this.size === 0) { p.out = false; p.fine = true; }
-     }
+      p.fine = this.size === 0;
+    }
     else if (!this.personal() && !p.mending) {
       // Where lines touch, favour the lit one by at most eight drawing units.
       let b = -1, m = 1e9; if (!this.fin) this.sh.st.forEach((s, i) => { if (!s.done) for (const r of s.runs) for (const q of r.p) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < s.tol * 1.2 && d + (i === this.cur ? 0 : 8) < m + (b === this.cur ? 0 : 8)) { m = d; b = i; } } });
@@ -335,13 +345,7 @@ const Draw = {
       this.start(p); return;
     }
     if (!p.ink) return; this.touched = p.mv = T;
-    if (p.ink.r !== undefined && p.out && p.len < 60) {   // started on a line or a little outside: the area she runs into is the one she means
-      const bg = regions(this.sh.pg).bg; for (const q of pts || [p]) { const [x, y] = this.U(q), r = this.sh.area(x, y); if (r !== bg) p.hit = 1; if (r !== p.ink.r && (r !== bg || (p.here === bg && !p.hit && p.len > 30))) { const o = p.ink; this.sh.ops = this.sh.ops.filter(a => a !== o); if (!this.sh.rewind(this.past[this.past.length - 1])) this.sh.redo(); p.out = false; p.ink = this.sh.begin({ c: o.c, w: this.paintWidth(r), r, ...(o.t ? { t: o.t } : {}) }); const old = o.p; for (let i = 0; i < old.length; i += 2) this.sh.add(p.ink, old[i], old[i + 1]); this.sh.add(p.ink, x, y); p.ux = x; p.uy = y; break; } }
-    }
     for (const q of pts || [p]) { const [x, y] = this.U(q), d = Math.hypot(x - p.ux, y - p.uy); if (d * this.u < 1.6 || d < Math.min(5, p.ink.w * .07)) continue; p.len += d * this.u;
-      if (p.ink.r !== undefined && !p.out && !p.fine) {       // she has settled in another area: the paint goes with her
-        const r = this.sh.area(x, y); if (r === p.ink.r || r === regions(this.sh.pg).bg) p.away = 0; else if (r !== p.ar) { p.ar = r; p.away = 0; } else if ((p.away += d * this.u) > 90) { const o = p.ink; this.sh.finish(o); this.close(o); p.ink = this.sh.begin({ c: o.c, w: this.paintWidth(r), r, ...(o.t ? { t: o.t } : {}) }); this.sh.add(p.ink, p.ux, p.uy); p.away = 0; }
-      }
       this.sh.add(p.ink, x, y); if (p.ink.m && Math.random() < .3) Fx.burst(q.x, q.y, 1, this.mode === 'dark' ? ['#ffffff', GLOW[p.ink.b]] : [CO(p.ink.c), '#ffd93b'], 60); p.ux = x; p.uy = y; }
     if (p.ink.e) Snd.rub(); else if (this.sh.fresh > 11) { this.sh.fresh = 0; Snd.tick(this.n = (this.n || 0) + 1); } else if ((this.mode === 'dark' || p.ink.t === 4 || p.ink.t === 6) && p.len > (p.sl || 0) + 60) { p.sl = p.len; Snd.star(this.n = (this.n || 0) + 1); }
     if (this.st() && !this.fin) { const s = this.st()[this.cur]; if (s && !s.done && this.sh.share(s) > .985) this.settle(); }
@@ -355,7 +359,7 @@ const Draw = {
       this.sh.add(link, cap[0], cap[1]); this.sh.add(link, cap[2], cap[3]); this.sh.finish(link);
     }
     this.lastLift = T; this.touched = T;
-    if (o.e && this.stage === 2 && p.len < 8 && T - p.t > .6 && p.area !== regions(this.sh.pg).bg) { this.sh.wipe(p.area); this.sh.ops.push({ x: p.area }); }
+    if (o.e && this.stage === 2 && p.len < 8 && T - p.t > .6 && o.r !== regions(this.sh.pg).bg) { this.sh.wipe(o.r); this.sh.ops.push({ x: o.r }); }
     if (o.r !== undefined && !o.e && !p.fine) this.close(o);
     if (this.st()) {
       this.st().forEach(s => { if (s.done && (this.sh.share(s) < .6 || (o.e && this.fin && !this.sh.ready(s)))) s.done = false; });
@@ -372,7 +376,7 @@ const Draw = {
     const r = o.r, g = this.sh, bg = regions(g.pg).bg, side = Math.sqrt(g.all[r]) * 4 * this.u, k = o.t || 0; if (r === bg || g.got[r] >= g.all[r]) return; if (g.got[r] < g.all[r] * (side < 60 ? .3 : .88)) return;
     const at = [o.p[o.p.length - 2], o.p[o.p.length - 1]], t0 = T, c = o.c;
     if (k === 5 || k === 7 || k === 9) g.setArea(r, 1, k * 8 + closest(c) + 1);
-    else { g.setArea(r, 1, k * 8 + closest(c) + 1); g.ops.push({ f: r, c, ...(k ? { t: k } : {}) }); let done = false; this.jobs.push(all => { if (this.sh !== g) return true; if (done) return true; const t = all ? 1 : (T - t0) / .32; if (t >= 1) { g.fillArea(r, c, null, k); done = true; } else g.fillArea(r, c, [at[0], at[1], 30 + t * 700], k); return done; }); }
+    else { g.setArea(r, 1, k * 8 + closest(c) + 1); g.ops.push({ f:r, c, ...(o.pat ? { pat:o.pat } : k ? { t:k } : {}) }); let done = false; this.jobs.push(all => { if (this.sh !== g) return true; if (done) return true; const t = all ? 1 : (T - t0) / .32; if (t >= 1) { g.fillArea(r, c, null, k, false, o.pat); done = true; } else g.fillArea(r, c, [at[0], at[1], 30 + t * 700], k, false, o.pat); return done; }); }
     this.reward(this.ox + at[0] * this.u, this.oy + at[1] * this.u, c);
   },
   /* tracing: look which parts are ready */

@@ -46,7 +46,7 @@ const drawingTools = {
   // A cold sheet can take several frames to restore. Retain strokes made
   // while it catches up, including a quick tap finished before the last frame.
   waitForInk(p) {
-    const style = { sel: this.sel, rub: this.rub, size: this.size, br: this.br, cust: this.cust, bucket: this.bucket };
+    const style = { sel: this.sel, rub: this.rub, size: this.size, br: this.br, pat: this.pat, cust: this.cust, bucket: this.bucket };
     const stroke = { p, style, path: [{x:p.x, y:p.y}] };
     this.waiting.push(stroke); p.waiting = stroke; this.hurry = 1;
   },
@@ -58,7 +58,7 @@ const drawingTools = {
       delete p.waiting;
       if (p.gesture || this.act) continue;
       const now = { x:p.x, y:p.y };
-      const active = { sel:this.sel, rub:this.rub, size:this.size, br:this.br, cust:this.cust, bucket:this.bucket };
+      const active = { sel:this.sel, rub:this.rub, size:this.size, br:this.br, pat:this.pat, cust:this.cust, bucket:this.bucket };
       Object.assign(this, style); Object.assign(p, path[0]); this.start(p);
       Object.assign(p, now);
       if (path.length > 1) this.move(p, path.slice(1));
@@ -139,6 +139,7 @@ const drawingTools = {
     }
     this.step();
     const op = { f: r, c, bkg: 1 };
+    if (this.pat) op.pat = this.pat;
     if (g.pg.modern) op.v2 = 1;
     if (g.pg.least === 25) op.v3 = 1;
     g.play([op]); this.changed = true; this.touched = T; this.lvAt = 0;
@@ -179,6 +180,9 @@ const drawingTools = {
       if (this.sel === null) this.sel = 6;
       this.touched = T; Snd.pop(5);
     }, true, this.bucket));
+    if (this.stage === 2) left.push(item('patterns', () => {
+      this.menu = 'patterns'; this.qkey = ''; this.stopWarning(); Snd.pop(5);
+    }));
     if (this.stage === 2 && this.mode !== 'paint' && this.sh.ops.length === 1 && this.sh.ops[0].k === 2)
       left.push(item('lessons', () => { this.menu = true; this.qkey = ''; Snd.pop(5); }));
     right.push(item('x', () => { Snd.pop(0); go(Gallery); }));
@@ -187,7 +191,8 @@ const drawingTools = {
     const row = (a, edge, dir) => a.forEach(({ id, tap, enabled, on }, i) => {
       const x = edge + dir * (q/2 + i*(q+gap)), down = pressed === x + ',' + y;
       c.save(); if (!enabled) c.globalAlpha = .43;
-      roundBtn(c, x, y, q, id, down, on ? '#6138ce' : null);
+      if (id === 'patterns') this.patternButton(c,x,y,q,down);
+      else roundBtn(c, x, y, q, id, down, on ? '#6138ce' : null);
       if (id === 'bucket') {
         const v = q * (down ? .92 : 1);
         disc(c, x + v * .23, y + v * .20, v * .105, '#fff');

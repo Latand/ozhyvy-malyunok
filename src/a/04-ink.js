@@ -59,12 +59,6 @@ class Sheet {
   }
   key(o) { return o.b !== undefined ? o.b : o.c; }
   area(x, y) { const cl = v => Math.max(0, Math.min(RN - 1, Math.round(v / 2))); return regions(this.pg).lab[cl(y) * RN + cl(x)]; }
-  /* the area she means: near a line the one that takes most of the circle under the finger, and rather the picture than the empty paper round it */
-  near(x, y, R) {
-    const bg = regions(this.pg).bg, here = this.area(x, y), n = {}; if (here !== bg && this.all[here] * 16 < 3 * R * R) return here; let all = 0; for (let b = Math.max(0, Math.floor((y - R) / 4)); b <= Math.min(GN - 1, (y + R) / 4); b++) for (let a = Math.max(0, Math.floor((x - R) / 4)); a <= Math.min(GN - 1, (x + R) / 4); a++) { const d = Math.hypot(a * 4 + 2 - x, b * 4 + 2 - y); if (d > R) continue; const r = this.lab[b * GN + a], v = 1.25 - d / R; n[r] = (n[r] || 0) + v; all += v; }
-    if (!all || (here !== bg && (n[here] || 0) > all * .45) || (here === bg && (n[bg] || 0) > all * .82)) return here; let best = here, m = -1; for (const r in n) { const v = n[r] * (+r === bg ? .2 : 1); if (v > m) { m = v; best = +r; } } return best;
-  }
-  edge(x, y, R, r) { for (let i = 0; i < 12; i++) if (this.area(x + Math.cos(i * .5236) * R, y + Math.sin(i * .5236) * R) !== r) return true; return false; }
   mask(r) {                                        // white where the area is; for the background: white where it is NOT
     const P = this.pg; P._mk = P._mk || {}; if (P._mk[r]) return P._mk[r];
     const cv = newCanvas(RN, RN), c = cv.getContext('2d'), im = c.createImageData(RN, RN), g = regions(P), inv = r === g.bg;
@@ -77,7 +71,7 @@ class Sheet {
   }
   free() { this.qu = this.todo = null; this.forget(); free(this.ink, this.tmp, this.big, this.pc, this.dl); this.tmp = this.big = this.pc = this.dl = null; }
   /* the pieces of a stroke wait here, and all that came since the last frame goes through the mask of its area at once */
-  flush() { const q = this.qu; if (!q) return; this.qu = null; this.inside(q.o.r, q.b, t => { for (const [i, end] of q.i) brush(t, q.o, i, end); }); }
+  flush() { const q = this.qu; if (!q) return; this.qu = null; this.inside(q.o.r, q.b, t => { for (const [i, end] of q.i) brush(t, q.o, i, end); }, q.o.e ? 'destination-out' : null); }
   touch(X, Y, w, h) { for (const n of ['dirt', 'hot']) { const d = this[n]; if (!d) this[n] = [X, Y, X + w, Y + h]; else { d[0] = Math.min(d[0], X); d[1] = Math.min(d[1], Y); d[2] = Math.max(d[2], X + w); d[3] = Math.max(d[3], Y + h); } } }     // what has changed, in points of the sheet
   /* remember the paint as it is now. `before` holds the whole sheet at the last mark; every older mark keeps only the piece that its action changed */
   shoot(at) {
@@ -180,7 +174,7 @@ class Sheet {
   }
   /* draw the newest point of a stroke */
   seg(o, end) {
-    const p = o._path || o.p, i = p.length / 2 - 1; if (i < 0) return; const c = o.z || o.l ? this.layer() : this.c;
+    const p = o._path || o.p, i = p.length / 2 - 1; if (i < 0) return; const c = (o.z && o.r === undefined) || o.l ? this.layer() : this.c;
     const X = p[i * 2], Y = p[i * 2 + 1], ax = i ? p[i * 2 - 2] : X, ay = i ? p[i * 2 - 1] : Y, len = Math.hypot(X - ax, Y - ay);
     const m0 = i > 1 ? [(p[i * 2 - 4] + ax) / 2, (p[i * 2 - 3] + ay) / 2] : [ax, ay], m1 = i ? [(ax + X) / 2, (ay + Y) / 2] : [X, Y];
     if (this.dry) { if (end) return; o._l += len; if (o.m) this.reveal(o, ax, ay, X, Y); else this.note(o, ax, ay, X, Y, len); return; }
@@ -194,7 +188,7 @@ class Sheet {
     if (o.r === undefined || o.m) { const h = o.w * (o.b === undefined ? .5 : 1.4) + 4, k = this.k, j = Math.max(0, i - 3); let a = 1e9, b = 1e9, e = -1e9, d = -1e9; for (let n = j; n <= i; n++) { a = Math.min(a, p[n * 2]); e = Math.max(e, p[n * 2]); b = Math.min(b, p[n * 2 + 1]); d = Math.max(d, p[n * 2 + 1]); } this.touch((a - h - this.box.x) * k, (b - h - this.box.y) * k, (e - a + h * 2) * k, (d - b + h * 2) * k); }
     if (o.m) { if (!end) { this.reveal(o, ax, ay, X, Y); o._l += len; } return; }
     // Some Skia builds clip destination-out strokes when the context is scaled down.
-    if (o.e) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; line(c, o.w, this.k, this.box.x, this.box.y); c.restore(); }
+    if (o.e && o.r === undefined) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; line(c, o.w, this.k, this.box.x, this.box.y); c.restore(); }
     else if (o.r !== undefined) {
 const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) - q, Math.min(m0[1], ay, m1[1], Y) - q, Math.max(m0[0], ax, m1[0], X) + q, Math.max(m0[1], ay, m1[1], Y) + q]; if (this.qu && this.qu.o !== o) this.flush(); const u = this.qu; if (!u) this.qu = { o, b, i: [[i, end]] }; else { u.i.push([i, end]); u.b = [Math.min(u.b[0], b[0]), Math.min(u.b[1], b[1]), Math.max(u.b[2], b[2]), Math.max(u.b[3], b[3])]; }
     } else if (o.b === undefined) { c.strokeStyle = CO(o.c); line(c, o.w); }
@@ -297,7 +291,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
     for (let j = c; j <= d; j++) {
       const dy = j * 4 + 2 - y;
       for (let i = a, n = j * GN + i; i <= b; i++, n++) {
-        if ((effects[n] === fx && grid[n] === v) || (v && lab[n] !== only)) continue;
+        if ((effects[n] === fx && grid[n] === v) || (only !== undefined && lab[n] !== only)) continue;
         const dx = i * 4 + 2 - x;
         if (dx * dx + dy * dy > R * R) continue;
         effects[n] = fx;
@@ -308,9 +302,9 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   finish(o) { if (o.p && o.p.length > 2) { this.seg(o, true); this.flush(); } else if (o.t && o.r !== undefined && this.pg && o.p.length) { const h = o.w, [x, y] = o.p; this.inside(o.r, [x - h, y - h, x + h, y + h], t => brushTap(t, o)); } this.flush(); if (o._guide) { delete o._guide; delete o._path; } }
   /* the bounds of an area in units; the paper round the picture has none */
   span(r) { const B = this.box, P = this.pg; if (r === regions(P).bg) return [B.x, B.y, B.x + B.w, B.y + B.h]; const M = P._sp || (P._sp = {}); if (M[r]) return M[r]; let a = GN, b = GN, c = -1, d = -1; for (let i = 0; i < this.lab.length; i++) if (this.lab[i] === r) { const x = i % GN, y = Math.floor(i / GN); if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } return M[r] = [a * 4 - 8, b * 4 - 8, c * 4 + 12, d * 4 + 12]; }
-  fillArea(r, c, grow, b, replace) {                           // paint goes under what she has already painted
+  fillArea(r, c, grow, b, replace, pat) {                           // paint goes under what she has already painted
     const bx = this.span(r);
-    this.inside(r, bx, t => { t.fillStyle = brushFill(t, b || 0, c); if (grow) { t.beginPath(); t.arc(grow[0], grow[1], grow[2], 0, 7); t.fill(); } else t.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); }, replace ? 'source-over' : 'destination-over');
+    this.inside(r, bx, t => { t.fillStyle = pat ? patternPaint(t,pat,c) : brushFill(t, b || 0, c); if (grow) { t.beginPath(); t.arc(grow[0], grow[1], grow[2], 0, 7); t.fill(); } else t.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); }, replace ? 'source-over' : 'destination-over');
   }
   setArea(r, v, fx = 0, replace) { for (let i = 0; i < this.lab.length; i++) if (this.lab[i] === r) { this.grid[i] = v; if (replace || !v || !this.fx[i]) this.fx[i] = fx; } this.got[r] = v ? this.all[r] : 0; }
   wipe(r) { const B = this.box; this.inside(r, this.span(r), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); this.setArea(r, 0); }
@@ -321,7 +315,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
     for (const o of ops) {
       if (o.k >= 2) { this.prepare(o); continue; }
       if (o.k) { this.mark(); continue; } if ((o.r !== undefined || o.f !== undefined || o.x !== undefined || o.z) && !this.pg) continue;
-      if (o.f !== undefined) { this.fillArea(o.f, o.c, null, o.t, o.bkg); this.setArea(o.f, 1, (o.t || 0) * 8 + closest(o.c) + 1, o.bkg); this.ops.push({ ...o }); continue; }
+      if (o.f !== undefined) { this.fillArea(o.f, o.c, null, o.t, o.bkg, o.pat); this.setArea(o.f, 1, (o.t || 0) * 8 + closest(o.c) + 1, o.bkg); this.ops.push({ ...o }); continue; }
       if (o.x !== undefined) { this.wipe(o.x); this.ops.push({ ...o }); continue; }
       if (o.r !== undefined && !o.e && o.p.length > 2) { this.whole(o); continue; }
       const q = this.begin({ ...o, p: [] }); for (let i = 0; i < o.p.length; i += 2) this.add(q, o.p[i], o.p[i + 1]); this.finish(q);
@@ -340,7 +334,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   catchUp() { if (this.todo && !this.mute) this.work(1e9); return this; }
   paint(o) {
     this.mute = 1; const ops = this.ops; this.ops = []; try {
-      if (o.k >= 2) this.outlines(o); else if (o.k) { if (this.dn) this.small(); } else if (o.f !== undefined) this.fillArea(o.f, o.c, null, o.t, o.bkg); else if (o.x !== undefined) { const B = this.box; this.inside(o.x, this.span(o.x), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); }
+      if (o.k >= 2) this.outlines(o); else if (o.k) { if (this.dn) this.small(); } else if (o.f !== undefined) this.fillArea(o.f, o.c, null, o.t, o.bkg, o.pat); else if (o.x !== undefined) { const B = this.box; this.inside(o.x, this.span(o.x), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); }
       else if (o.r !== undefined && !o.e && o.p.length > 2) this.lines(o); else { const q = this.begin({ ...o, p: [] }); for (let i = 0; i < o.p.length; i += 2) this.add(q, o.p[i], o.p[i + 1]); this.finish(q); }
     } finally { this.mute = 0; this.ops = ops; }
   }
@@ -352,7 +346,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   lines(o) {
     const q = o, p = q.p, n = p.length, h = o.w * (o.t ? .95 : .5) + 2; let a = 1e9, b = 1e9, c = -1e9, d = -1e9;
     for (let i = 0; i < n; i += 2) { a = Math.min(a, p[i]); c = Math.max(c, p[i]); b = Math.min(b, p[i + 1]); d = Math.max(d, p[i + 1]); }
-    this.inside(o.r, [a - h, b - h, c + h, d + h], t => { if (o.t) { if (ONCE.has(o.t)) { brush(t, { ...q, all: 1 }, n / 2 - 1); return; } const v = { ...q, p: [], _k: 0, _n: 0 }; for (let i = 0; i < n / 2; i++) { v.p.push(p[i * 2], p[i * 2 + 1]); brush(t, v, i); } brush(t, v, n / 2 - 1, true); return; } t.strokeStyle = CO(o.c); t.lineWidth = o.w; t.beginPath(); t.moveTo(p[0], p[1]); for (let i = 2; i < n; i += 2) t.quadraticCurveTo(p[i - 2], p[i - 1], (p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2); t.lineTo(p[n - 2], p[n - 1]); t.stroke(); });
+    this.inside(o.r, [a - h, b - h, c + h, d + h], t => { if (o.t) { if (ONCE.has(o.t)) { brush(t, { ...q, all: 1 }, n / 2 - 1); return; } const v = { ...q, p: [], _k: 0, _n: 0 }; for (let i = 0; i < n / 2; i++) { v.p.push(p[i * 2], p[i * 2 + 1]); brush(t, v, i); } brush(t, v, n / 2 - 1, true); return; } t.strokeStyle = o.pat ? patternPaint(t,o.pat,o.c) : CO(o.c); t.lineWidth = o.w; t.beginPath(); t.moveTo(p[0], p[1]); for (let i = 2; i < n; i += 2) t.quadraticCurveTo(p[i - 2], p[i - 1], (p[i - 2] + p[i]) / 2, (p[i - 1] + p[i + 1]) / 2); t.lineTo(p[n - 2], p[n - 1]); t.stroke(); });
   }
   redo() { const a = this.ops, was = this.st && this.st.map(s => s.done); this.ops = []; this.reset(); this.play(a); if (was) this.st.forEach((s, i) => { s.done = was[i]; }); }
 

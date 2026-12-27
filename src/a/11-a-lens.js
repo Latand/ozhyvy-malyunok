@@ -2,7 +2,7 @@
    Save the actual width in the stroke so undo, play and reload agree. */
 const lensTools = {
   paintWidth(r) {
-    const w = this.wid * BWIDE[this.br] / this.zoom, n = this.sh.all[r];
+    const w = this.wid * BWIDE[this.pat ? 0 : this.br] / this.zoom, n = this.sh.all[r];
     let width = w * [.21, 1, 1.75][this.size];
     if (this.size === 1 && n && r !== regions(this.sh.pg).bg) {
       // Each cell in the coverage grid measures four picture units.
