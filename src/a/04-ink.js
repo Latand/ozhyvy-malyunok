@@ -38,8 +38,8 @@ class Sheet {
   reset() {
     this.qu = this.todo = null; this.forget(); this.touch(0, 0, this.ink.width, this.ink.height);
     this.c.save(); this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.clearRect(0, 0, this.ink.width, this.ink.height); this.c.restore();
-    free(this.pc, this.dl); this.pc = this.dl = this.fx = this.pg = null; this.dn = this.dg = 0;
-    if (this.mode === 'paint') this.areas(this.pic);
+    free(this.pc, this.dl); this.pc = this.dl = this.grid = this.fx = this.pg = null; this.dn = this.dg = 0;
+    if (this.mode === 'paint') this.areas(colourPage(this.pic));
     else {
       this.st = steps(this.pic).map((s, si) => {
         let a = 1e9, b = 1e9, c = -1e9, d = -1e9; const n = s.runs.reduce((q, r) => q + r.length, 0);
@@ -54,7 +54,7 @@ class Sheet {
   }
   /* the areas for colouring. pg: the picture whose lines divide them */
   areas(pg) {
-      this.pg = pg; const rg = regions(pg); this.grid = new Uint8Array(GN * GN); this.fx = new Uint8Array(GN * GN); this.lab = pg._gl || (pg._gl = (() => { const g = new Uint8Array(GN * GN); for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) g[y * GN + x] = rg.lab[(y * 2 + 1) * RN + x * 2 + 1]; return g; })());
+      this.pg = pg; const rg = regions(pg); this.grid = new Uint8Array(GN * GN); this.fx = new Uint8Array(GN * GN); this.lab = pg._gl || (pg._gl = (() => { const g = new rg.lab.constructor(GN * GN); for (let y = 0; y < GN; y++) for (let x = 0; x < GN; x++) g[y * GN + x] = rg.lab[(y * 2 + 1) * RN + x * 2 + 1]; return g; })());
       this.all = new Int32Array(rg.n + 1); this.got = new Int32Array(rg.n + 1); for (const r of this.lab) this.all[r]++;
   }
   key(o) { return o.b !== undefined ? o.b : o.c; }
@@ -102,6 +102,25 @@ class Sheet {
   }
   layer() { if (this.qu) this.flush(); return this.pc ? this.pc.getContext('2d') : this.c; }       // where the paint goes
   /* the outlines are ready: what she left untouched of the small lines gets a thin dark line, and the paper is divided into areas along HER lines */
+  // Build the colour layer from a ready outline or the visible hand-drawn lines.
+  prepare(mark) {
+    if (this.pg) return;
+    this.catchUp();
+    if (!this.dry) this.outlines(mark);
+    this.ops.push(mark); this.dg = this.dn;
+    if (this.only) return;
+    this.areas(mark.k === 2 ? colourPage(this.pic) : drawnPage(this, mark));
+    this.pc = newCanvas(this.ink.width, this.ink.height); this.unit(this.pc.getContext('2d'));
+  }
+  outlines(mark) {
+    const page = colourPage(this.pic), full = mark.k === 2;
+    const layer = lineSheet(page, Math.round(1000 * this.k), this.mode === 'dark' ? '#ede6ff' : DARKLINE,
+      full ? null : p => !p.s, false, this.only, full ? 1 : .8);
+    this.c.save(); this.c.globalCompositeOperation = 'destination-over';
+    this.c.drawImage(layer, 0, 0, 1000, 1000); this.c.restore(); free(layer);
+    this.touch(0, 0, this.ink.width, this.ink.height);
+  }
+  // Original colour map for older drawings with k:1. Its region numbers must stay stable.
   mark(fresh) {
     if (this.mode === 'paint' || this.pg) return; this.catchUp(); const dark = this.mode === 'dark';
     // a scribble that was no outline goes to the paint, where the rubber can reach it
@@ -139,14 +158,25 @@ class Sheet {
     const X = Math.max(0, Math.floor((bx[0] - B.x) * k) - 2), Y = Math.max(0, Math.floor((bx[1] - B.y) * k) - 2), W = Math.min(this.ink.width, Math.ceil((bx[2] - B.x) * k) + 2) - X, H = Math.min(this.ink.height, Math.ceil((bx[3] - B.y) * k) + 2) - Y;
     if (W <= 0 || H <= 0) return; this.touch(X, Y, W, H);
     const t = this.scratch(W, H); t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, W, H); t.beginPath(); t.rect(0, 0, W, H); t.clip(); t.setTransform(k, 0, 0, k, -B.x * k - X, -B.y * k - Y); t.lineCap = t.lineJoin = 'round';
-    fn(t); t.globalCompositeOperation = r === regions(this.pg).bg ? 'destination-out' : 'destination-in'; t.imageSmoothingEnabled = true; t.drawImage(this.mask(r), 0, 0, 1000, 1000); t.restore();
+    fn(t); t.globalCompositeOperation = r === regions(this.pg).bg ? 'destination-out' : 'destination-in'; t.imageSmoothingEnabled = true;
+    // Scale the context: some Skia builds ignore destination-in when drawImage resizes a canvas.
+    t.scale(1000 / RN, 1000 / RN); t.drawImage(this.mask(r), 0, 0); t.restore();
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); if (under) c.globalCompositeOperation = under; c.drawImage(t.canvas, 0, 0, W, H, X, Y, W, H); c.restore();
   }
-  begin(o) { this.catchUp(); o.p = o.p || []; o._n = 0; o._l = o.h || 0; o._k = 0; this.ops.push(o); return o; }
-  add(o, x, y) { o.p.push(Math.round(x), Math.round(y)); this.seg(o); }
+  begin(o) {
+    this.catchUp(); o.p = o.p || []; o._n = 0; o._l = o.h || 0; o._k = 0;
+    if (this.mode === 'paint' && this.pg.modern) o.v2 = 1;
+    if (o.guide && this.st && this.st[o.s]) { o._guide = traceGuide(this.st[o.s], o.guide); o._path = []; }
+    this.ops.push(o); return o;
+  }
+  add(o, x, y) {
+    x = Math.round(x); y = Math.round(y); o.p.push(x, y);
+    if (o._guide) o._path.push(...o._guide(x, y));
+    this.seg(o);
+  }
   /* draw the newest point of a stroke */
   seg(o, end) {
-    const p = o.p, i = p.length / 2 - 1; if (i < 0) return; const c = o.z || o.l ? this.layer() : this.c;
+    const p = o._path || o.p, i = p.length / 2 - 1; if (i < 0) return; const c = o.z || o.l ? this.layer() : this.c;
     const X = p[i * 2], Y = p[i * 2 + 1], ax = i ? p[i * 2 - 2] : X, ay = i ? p[i * 2 - 1] : Y, len = Math.hypot(X - ax, Y - ay);
     const m0 = i > 1 ? [(p[i * 2 - 4] + ax) / 2, (p[i * 2 - 3] + ay) / 2] : [ax, ay], m1 = i ? [(ax + X) / 2, (ay + Y) / 2] : [X, Y];
     if (this.dry) { if (end) return; o._l += len; if (o.m) this.reveal(o, ax, ay, X, Y); else this.note(o, ax, ay, X, Y, len); return; }
@@ -167,48 +197,124 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
     }
     if (end) return; o._l += len; this.note(o, ax, ay, X, Y, len);
   }
+  // Short consecutive chunks let us reject most of a picture without touching
+  // each sample. Keep the original order (including even indices) for ties.
+  traceBlocks() {
+    if (this._steps === this.st) return this._blocks;
+    const blocks = [];
+    for (const s of this.st) for (const r of s.runs) for (let start = 0; start < r.p.length; start += 12) {
+      const end = Math.min(start + 12, r.p.length);
+      let l = Infinity, t = Infinity, h = -Infinity, b = -Infinity;
+      for (let i = start; i < end; i++) {
+        const [x, y] = r.p[i];
+        l = Math.min(l, x); t = Math.min(t, y); h = Math.max(h, x); b = Math.max(b, y);
+      }
+      blocks.push({s, r, start, end, l, t, h, b});
+    }
+    this._steps = this.st; this._blocks = blocks;
+    return blocks;
+  }
   /* remember what the stroke has covered */
   note(o, ax, ay, X, Y, len) {
-    if (this.mute) return;
+    if (this.mute || o.join) return;
     if (o.r !== undefined || o.z || this.mode === 'paint') {
-      if (!this.grid) return; const n = Math.max(1, Math.ceil(len / (o.w / 4))), R = o.w / 2, fx = o.e ? 0 : (o.t || 0) * 8 + closest(o.c) + 1;
+      if (!this.grid) return;
+      // A custom colour needs eight RGB comparisons, just once per colour change.
+      if (!o.e && this._hue !== o.c) { this._hue = o.c; this._nearest = closest(o.c); }
+      const n = Math.max(1, Math.ceil(len / (o.w / 4))), R = o.w / 2, fx = o.e ? 0 : (o.t || 0) * 8 + (this._nearest || 0) + 1;
       for (let j = 1; j <= n; j++) this.dab(ax + (X - ax) * j / n, ay + (Y - ay) * j / n, R, o.e ? 0 : 1, o.r, fx); return;
     }
+    // Progress follows the finger even when the rendered line was nudged.
+    const inkX = X, inkY = Y, inkA = ax, inkB = ay;
+    if (o._path) {
+      const p = o.p, i = p.length - 2;
+      X = p[i]; Y = p[i+1]; ax = i ? p[i-2] : X; ay = i ? p[i-1] : Y;
+      len = Math.hypot(X-ax, Y-ay);
+    }
     if (o.e && this.dn) this.cells(ax, ay, X, Y, o.w / 2, 1);
-    if (o.l) return; const R = o.e ? o.w / 2 : 0, L2 = len * len || 1, tight = o.w / 2 + 7; let fresh = 0, close = o.s, cd = 1e9;
-    // a line belongs to the part it was started on and to the part it is nearest to; others count only when it really runs over them
-    if (!o.e && !o.g) this.st.forEach((s, i) => { for (const r of s.runs) for (let j = 0; j < r.p.length; j += 2) { const d = (r.p[j][0] - X) ** 2 + (r.p[j][1] - Y) ** 2; if (d < cd) { cd = d; close = i; } } });
-    for (const s of this.st) for (const r of s.runs) for (let i = 0; i < r.p.length; i++) {
-      const q = r.p[i];
-      if (o.e) { const v = r.cov[i]; if (v) { const t = Math.max(0, Math.min(1, ((v.x - ax) * (X - ax) + (v.y - ay) * (Y - ay)) / L2)); if (Math.hypot(v.x - ax - (X - ax) * t, v.y - ay - (Y - ay) * t) < R) r.cov[i] = null; } continue; }
-      const t = Math.max(0, Math.min(1, ((q[0] - ax) * (X - ax) + (q[1] - ay) * (Y - ay)) / L2)), x = ax + (X - ax) * t, y = ay + (Y - ay) * t, d = Math.hypot(q[0] - x, q[1] - y);
-      if (d < ((o.g && o.s === undefined) || s.si === close || s.si === o.s ? s.tol : Math.min(s.tol, tight)) && (!r.cov[i] || d < r.cov[i].d)) { if (!r.cov[i]) fresh++; r.cov[i] = { x, y, d, c: this.key(o) }; }
+    if (o.l) return;
+    const dx = X - ax, dy = Y - ay, L2 = len * len || 1, tight = o.w / 2 + 7;
+    const left = Math.min(ax, X), right = Math.max(ax, X), top = Math.min(ay, Y), bottom = Math.max(ay, Y);
+    const blocks = this.traceBlocks();
+    let fresh = 0, close = o.s, cd = 1e9;
+    // The step we started on and the one nearest the finger get full tolerance.
+    if (!o.e && !o.g && !o.guide) for (const block of blocks) {
+      const x = Math.max(0, block.l - X, X - block.h), y = Math.max(0, block.t - Y, Y - block.b);
+      if (x * x + y * y >= cd) continue;
+      const p = block.r.p;
+      for (let j = block.start; j < block.end; j += 2) {
+        const d = (p[j][0] - X) ** 2 + (p[j][1] - Y) ** 2;
+        if (d < cd) { cd = d; close = block.s.si; }
+      }
+    }
+    for (const block of blocks) {
+      const {s, r} = block;
+      if (o.skip && o.s !== s.si) continue;
+      // A nearby ear shouldn't complete itself while tracing the mane.
+      // Leave pre-guide recordings on their original scoring rule.
+      const tol = o.guide && s.si !== o.s ? Math.min(tight, 18) :
+        (o.g && o.s === undefined) || s.si === close || s.si === o.s ? s.tol : Math.min(s.tol, tight);
+      // The eraser touches actual ink, up to the step tolerance plus 8 guide units from its sample.
+      const reach = o.e ? o.w / 2 + s.tol + 8 : tol;
+      if (block.l > right + reach || block.h < left - reach || block.t > bottom + reach || block.b < top - reach) continue;
+      const radius = o.e ? o.w / 2 : tol;
+      for (let i = block.start; i < block.end; i++) {
+        const v = r.cov[i], q = r.p[i];
+        if (o.e && !v) continue;
+        const x = o.e ? v.x : q[0], y = o.e ? v.y : q[1];
+        if (x > right + radius || x < left - radius || y > bottom + radius || y < top - radius) continue;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L2));
+        if (o.e) {
+          if (Math.hypot(x - ax - dx * t, y - ay - dy * t) < radius) r.cov[i] = null;
+          continue;
+        }
+        const d = Math.hypot(x - (ax + dx * t), y - (ay + dy * t));
+        if (d < tol && (!v || d < v.d)) {
+          if (!v) fresh++;
+          r.cov[i] = { x: inkA + t * (inkX - inkA), y: inkB + t * (inkY - inkB), d, c: this.key(o) };
+        }
+      }
     }
     this.fresh = (this.fresh || 0) + fresh;
   }
   dab(x, y, R, v, only, fx) {
-    const a = Math.max(0, Math.floor((x - R) / 4)), b = Math.min(GN - 1, Math.ceil((x + R) / 4)), c = Math.max(0, Math.floor((y - R) / 4)), d = Math.min(GN - 1, Math.ceil((y + R) / 4));
-    for (let j = c; j <= d; j++) for (let i = a; i <= b; i++) { const n = j * GN + i, r = this.lab[n]; if ((this.grid[n] === v && this.fx[n] === fx) || (v && r !== only)) continue; const dx = i * 4 + 2 - x, dy = j * 4 + 2 - y; if (dx * dx + dy * dy <= R * R) { this.fx[n] = fx; if (this.grid[n] !== v) { this.grid[n] = v; this.got[r] += v ? 1 : -1; } } }
+    // Test only cell centres inside the brush bounds. Most have already been
+    // painted in this colour, so check the effect before reading the area.
+    const a = Math.max(0, Math.ceil((x - R - 2) / 4)), b = Math.min(GN - 1, Math.floor((x + R - 2) / 4));
+    const c = Math.max(0, Math.ceil((y - R - 2) / 4)), d = Math.min(GN - 1, Math.floor((y + R - 2) / 4));
+    const { grid, lab, got, fx: effects } = this;
+    for (let j = c; j <= d; j++) {
+      const dy = j * 4 + 2 - y;
+      for (let i = a, n = j * GN + i; i <= b; i++, n++) {
+        if ((effects[n] === fx && grid[n] === v) || (v && lab[n] !== only)) continue;
+        const dx = i * 4 + 2 - x;
+        if (dx * dx + dy * dy > R * R) continue;
+        effects[n] = fx;
+        if (grid[n] !== v) { grid[n] = v; got[lab[n]] += v ? 1 : -1; }
+      }
+    }
   }
-  finish(o) { if (o.p && o.p.length > 2) { this.seg(o, true); this.flush(); } else if (o.t && o.r !== undefined && this.pg && o.p.length) { const h = o.w, [x, y] = o.p; this.inside(o.r, [x - h, y - h, x + h, y + h], t => brushTap(t, o)); } this.flush(); }
+  finish(o) { if (o.p && o.p.length > 2) { this.seg(o, true); this.flush(); } else if (o.t && o.r !== undefined && this.pg && o.p.length) { const h = o.w, [x, y] = o.p; this.inside(o.r, [x - h, y - h, x + h, y + h], t => brushTap(t, o)); } this.flush(); if (o._guide) { delete o._guide; delete o._path; } }
   /* the bounds of an area in units; the paper round the picture has none */
   span(r) { const B = this.box, P = this.pg; if (r === regions(P).bg) return [B.x, B.y, B.x + B.w, B.y + B.h]; const M = P._sp || (P._sp = {}); if (M[r]) return M[r]; let a = GN, b = GN, c = -1, d = -1; for (let i = 0; i < this.lab.length; i++) if (this.lab[i] === r) { const x = i % GN, y = Math.floor(i / GN); if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } return M[r] = [a * 4 - 8, b * 4 - 8, c * 4 + 12, d * 4 + 12]; }
-  fillArea(r, c, grow, b) {                           // paint goes under what she has already painted
+  fillArea(r, c, grow, b, replace) {                           // paint goes under what she has already painted
     const bx = this.span(r);
-    this.inside(r, bx, t => { t.fillStyle = brushFill(t, b || 0, c); if (grow) { t.beginPath(); t.arc(grow[0], grow[1], grow[2], 0, 7); t.fill(); } else t.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); }, 'destination-over');
+    this.inside(r, bx, t => { t.fillStyle = brushFill(t, b || 0, c); if (grow) { t.beginPath(); t.arc(grow[0], grow[1], grow[2], 0, 7); t.fill(); } else t.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); }, replace ? 'source-over' : 'destination-over');
   }
-  setArea(r, v, fx = 0) { for (let i = 0; i < this.lab.length; i++) if (this.lab[i] === r) { this.grid[i] = v; if (!v || !this.fx[i]) this.fx[i] = fx; } this.got[r] = v ? this.all[r] : 0; }
+  setArea(r, v, fx = 0, replace) { for (let i = 0; i < this.lab.length; i++) if (this.lab[i] === r) { this.grid[i] = v; if (replace || !v || !this.fx[i]) this.fx[i] = fx; } this.got[r] = v ? this.all[r] : 0; }
   wipe(r) { const B = this.box; this.inside(r, this.span(r), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); this.setArea(r, 0); }
   /* put a whole saved drawing on the sheet */
   play(ops) {
+    if (this.mode === 'paint' && !this.ops.length && ops.length && !ops[0].v2) this.areas(this.pic);
     for (const o of ops) {
+      if (o.k >= 2) { this.prepare(o); continue; }
       if (o.k) { this.mark(); continue; } if ((o.r !== undefined || o.f !== undefined || o.x !== undefined || o.z) && !this.pg) continue;
-      if (o.f !== undefined) { this.fillArea(o.f, o.c, null, o.t); this.setArea(o.f, 1, (o.t || 0) * 8 + closest(o.c) + 1); this.ops.push({ ...o }); continue; }
+      if (o.f !== undefined) { this.fillArea(o.f, o.c, null, o.t, o.bkg); this.setArea(o.f, 1, (o.t || 0) * 8 + closest(o.c) + 1, o.bkg); this.ops.push({ ...o }); continue; }
       if (o.x !== undefined) { this.wipe(o.x); this.ops.push({ ...o }); continue; }
       if (o.r !== undefined && !o.e && o.p.length > 2) { this.whole(o); continue; }
       const q = this.begin({ ...o, p: [] }); for (let i = 0; i < o.p.length; i += 2) this.add(q, o.p[i], o.p[i + 1]); this.finish(q);
     }
-    if (this.st) for (const s of this.st) s.done = this.ready(s); return this;
+    if (this.st && (!this.pg || ops.some(o => o.k))) for (const s of this.st) s.done = this.ready(s); return this;
   }
   /* a saved drawing, everything about it but the paint; the paint comes from a ready view of the same drawing or, without one, waits for work() */
   load(ops, v) {
@@ -222,7 +328,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   catchUp() { if (this.todo && !this.mute) this.work(1e9); return this; }
   paint(o) {
     this.mute = 1; const ops = this.ops; this.ops = []; try {
-      if (o.k) { if (this.dn) this.small(); } else if (o.f !== undefined) this.fillArea(o.f, o.c, null, o.t); else if (o.x !== undefined) { const B = this.box; this.inside(o.x, this.span(o.x), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); }
+      if (o.k >= 2) this.outlines(o); else if (o.k) { if (this.dn) this.small(); } else if (o.f !== undefined) this.fillArea(o.f, o.c, null, o.t, o.bkg); else if (o.x !== undefined) { const B = this.box; this.inside(o.x, this.span(o.x), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); }
       else if (o.r !== undefined && !o.e && o.p.length > 2) this.lines(o); else { const q = this.begin({ ...o, p: [] }); for (let i = 0; i < o.p.length; i += 2) this.add(q, o.p[i], o.p[i + 1]); this.finish(q); }
     } finally { this.mute = 0; this.ops = ops; }
   }
@@ -300,5 +406,5 @@ function lineSheet(pic, px, col, ink, thin, only, kw) {
   const cv = newCanvas(px, px), c = cv.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#fff'; c.fillRect(0, 0, px, px); c.scale(px / 1000, px / 1000); drawPic(c, pic, 'lines', { line: '#000000', ink, thin, only, kw });
   const im = c.getImageData(0, 0, px, px), a = im.data, [r, g, b] = rgb(col || DARKLINE);
   for (let i = 0; i < a.length; i += 4) { a[i + 3] = 255 - a[i + 1] < 40 ? 0 : Math.min(255, (255 - a[i + 1]) * 1.15); a[i] = r; a[i + 1] = g; a[i + 2] = b; }
-  c.putImageData(im, 0, 0); const out = newCanvas(px, px); out.getContext('2d').drawImage(cv, 0, 0); free(cv); return out;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.putImageData(im, 0, 0); const out = newCanvas(px, px); out.getContext('2d').drawImage(cv, 0, 0); free(cv); return out;
 }

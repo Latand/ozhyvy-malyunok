@@ -160,22 +160,72 @@ function steps(pic) {
 }
 
 /* --- places to colour: number every closed area of the black and white sheet --- */
-const RN = 500;                                    // the map of areas is 500 x 500, two sheet units a cell
+/* Versioned colouring pages. Legacy saves use their original numbered regions.
+   The scenery's invisible card also contains construction marks: keep just the frame. */
+function colourPage(pic) {
+  if (!pic._page) {
+    const parts = pic.parts.map(p => {
+      if (p.role === 'frame' && p.no) return { ...p, no: 0, d: [p.d[0]] };
+      return p.colourD ? { ...p, d: p.colourD } : p;
+    });
+    if (pic.colourJoins) parts.push({ d: pic.colourJoins, i: parts.length });
+    pic._page = { id: pic.id, parts, modern: true, least: 40 };
+  }
+  return pic._page;
+}
+
+/* Close hairline breaks in the barrier, then restore the original thickness.
+   A square radius of two cells joins gaps of up to eight drawing units. */
+function sealGaps(open) {
+  const tmp = new Uint8Array(open.length);
+  for (const v of [0, 1]) {
+    for (let y = 0; y < RN; y++) for (let x = 0, i = y * RN; x < RN; x++, i++) {
+      tmp[i] = x < 2 || x >= RN - 2 ? open[i] :
+        open[i] === v || open[i-1] === v || open[i+1] === v || open[i-2] === v || open[i+2] === v ? v : 1-v;
+    }
+    for (let i = 2 * RN; i < open.length - 2 * RN; i++) {
+      open[i] = tmp[i] === v || tmp[i-RN] === v || tmp[i+RN] === v || tmp[i-2*RN] === v || tmp[i+2*RN] === v ? v : 1-v;
+    }
+  }
+}
+
+const RN = 500;
 function regions(pic) {
   if (pic._rg) return pic._rg;
   const cv = newCanvas(RN, RN), x = cv.getContext('2d', { willReadFrequently: true });
-  x.fillStyle = '#fff'; x.fillRect(0, 0, RN, RN); x.scale(RN / 1000, RN / 1000); drawPic(x, pic, 'lines');
-  const im = x.getImageData(0, 0, RN, RN).data, lab = new Uint8Array(RN * RN), N = RN * RN, size = [0], q = new Int32Array(N);
-  const open = new Uint8Array(N); for (let i = 0; i < N; i++) open[i] = im[i * 4] > 128 ? 1 : 0;
-  let n = 0;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, RN, RN); x.scale(RN / 1000, RN / 1000);
+  if (pic.walls) pic.walls(x); else drawPic(x, pic, 'lines');
+  const im = x.getImageData(0, 0, RN, RN).data, N = RN * RN, size = [0], q = new Int32Array(N);
+  cv.width = cv.height = 0;
+  const open = new Uint8Array(N), lab = new Uint16Array(N);
+  for (let i = 0; i < N; i++) open[i] = im[i * 4] > 128 ? 1 : 0;
+  if (pic.modern) sealGaps(open);
+  let n = 0, h = 0, t = 0;
+  // Keep the neighbour order stable: old saves refer to these IDs by number.
+  const add = (i, id, flood) => {
+    if (!lab[i] && (!flood || open[i])) { lab[i] = id; q[t++] = i; }
+  };
+  const expand = flood => {
+    while (h < t) {
+      const i = q[h++], cx = i % RN, id = lab[i];
+      if (cx) add(i-1, id, flood);
+      if (cx < RN-1) add(i+1, id, flood);
+      if (i >= RN) add(i-RN, id, flood);
+      if (i < N-RN) add(i+RN, id, flood);
+    }
+  };
   for (let i = 0; i < N; i++) {
     if (!open[i] || lab[i]) continue;
-    let h = 0, t = 0; q[t++] = i; const id = n + 1; lab[i] = id;
-    while (h < t) { const c = q[h++], cx = c % RN; for (const m of [cx > 0 ? c - 1 : -1, cx < RN - 1 ? c + 1 : -1, c - RN, c + RN]) if (m >= 0 && m < N && open[m] && !lab[m]) { lab[m] = id; q[t++] = m; } }
-    if (t < (pic.least || 60)) { for (let k = 0; k < t; k++) { lab[q[k]] = 0; open[q[k]] = 0; } } else { n++; size[n] = t; }
+    h = t = 0; add(i, n+1, true); expand(true);
+    if (t < (pic.least || 60)) { for (let k = 0; k < t; k++) { lab[q[k]] = 0; open[q[k]] = 0; } }
+    else size[++n] = t;
   }
-  // lines belong to the nearest area, so that paint reaches under them
-  let fr = []; for (let i = 0; i < N; i++) if (lab[i]) { const cx = i % RN; if ((cx > 0 && !lab[i - 1]) || (cx < RN - 1 && !lab[i + 1]) || (i >= RN && !lab[i - RN]) || (i < N - RN && !lab[i + RN])) fr.push(i); }
-  while (fr.length) { const nx = []; for (const c of fr) { const cx = c % RN; for (const m of [cx > 0 ? c - 1 : -1, cx < RN - 1 ? c + 1 : -1, c - RN, c + RN]) if (m >= 0 && m < N && !lab[m]) { lab[m] = lab[c]; nx.push(m); } } fr = nx; }
-  return pic._rg = { lab, n, size, bg: lab[0] };
+  // Lines belong to the nearest area, so paint reaches under the ink.
+  h = t = 0;
+  for (let i = 0; i < N; i++) if (lab[i]) {
+    const cx = i % RN;
+    if ((cx > 0 && !lab[i-1]) || (cx < RN-1 && !lab[i+1]) || (i >= RN && !lab[i-RN]) || (i < N-RN && !lab[i+RN])) q[t++] = i;
+  }
+  expand(false);
+  return pic._rg = { lab: n > 255 ? lab : new Uint8Array(lab), n, size, bg: lab[0] };
 }

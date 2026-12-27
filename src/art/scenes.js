@@ -276,7 +276,10 @@
   {
     const hill = L([60, 556, 1], [120, 486], [220, 430], [330, 440], [440, 494], [560, 522], [690, 512], [800, 484], [880, 496], [940, 556, 1]);
     const pine = (x, b, s) => { const q = (...p) => p.map(a => [x + a[0] * s, b + a[1] * s, a[2]]); return { role: 'hill', keep: 1, flat: 1, d: [S(...q([0, -130, 1], [18, -92], [36, -78, 1], [24, -76], [30, -52], [50, -36, 1], [34, -34], [42, -8], [62, 12, 1], [0, 20], [-62, 12, 1], [-42, -8], [-34, -34], [-50, -36, 1], [-30, -52], [-24, -76], [-36, -78, 1], [-18, -92])), dot(640, 254)], f: '#3f8f9a', f2: '#2b4f97', ln: '#6cc3d6', w: 6 }; };
-    ART('n_obriy', { orb: [640, 254, 196, 200], name: 'горизонт вночі', play: 'night', treat: 'star', parts: [
+    // The tracing targets end 20 units short of the frame. Join the water
+    // bands to it on both prepared and hand-traced colouring sheets.
+    const colourJoins = [730, 886].flatMap(y => [L([40, y], [60, y]), L([940, y], [960, y])]);
+    ART('n_obriy', { orb: [640, 254, 196, 200], name: 'горизонт вночі', play: 'night', treat: 'star', colourJoins, parts: [
       { n: 'card', role: 'frame', keep: 1, no: 1, d: [card(), E(640, 254, 9)], f: '#1a1250', f2: '#0f1a5c' },
       { on: 'card', keep: 1, no: 1, d: R(0, 40, 1000, 522, 1), f: '#17104a', f2: '#5a3aa8' },
       { on: 'card', keep: 1, no: 1, d: R(0, 380, 1000, 182, 1), f: '#c45fc000', f2: '#d86fb888' },

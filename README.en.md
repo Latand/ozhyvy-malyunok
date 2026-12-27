@@ -24,13 +24,23 @@
 - **Colouring pages.** 12 black and white pictures; paint stays inside the lines.
 - **Dark sheet.** 9 pictures drawn with trails of stars, hearts and snowflakes.
 
-Every picture can be traced completely, small lines included, and then painted by hand with 14 brushes: marker, watercolour, chalk, fur, glitter, rainbow, stars, bubbles, neon, spray, flowers, knitting, stitched leather and scales. Glitter twinkles and bubbles rise.
+## Drawing and colouring
+
+All 81 pictures support colouring. For 67 of them you can also trace the outline first. The other 14 open as ready-made colouring pages.
+
+- The **pencil** starts tracing. Small nudges help follow the highlighted line. Progress uses the original finger path.
+- The **skip arrows** complete one outline. The **brush** completes the remaining outlines and keeps your strokes. Choose it directly from the gallery to start colouring immediately.
+- The **bucket** fills or recolours an enclosed region. Tiny gaps seal automatically. Tapping the open background leaves it unchanged.
+- The **smallest brush size** lets you paint precise details without auto-filling the remaining area.
+- The **magnifier** cycles through 2×, 4× and the original scale. Use the **hand** to pan. Two-finger gestures and the mouse wheel work too.
+
+There are 14 brushes including marker, watercolour, chalk, fur, glitter, rainbow, stars, bubbles, neon, spray, flowers, knitting, stitched leather and scales. Glitter twinkles and bubbles rise.
 
 <img src="docs/kolory.webp" alt="The colour picker: skin tones, all colours and the last five" width="400">
 
 Besides the eight ready colours there is a picker for any colour and a row of skin tones, light to dark. The last five colours stay at hand. Brushes come in three widths, and two buttons undo and redo the last steps.
 
-The pencil means "I draw it myself", the joystick means "play with a ready-coloured one". Finished drawings run, fly, collect treats and look out of the windows of the house.
+The joystick starts a game with the character. After choosing to trace again, Undo on the blank sheet restores the previous drawing. Finished drawings run, fly, collect treats and look out of the windows of the house.
 
 ## Saving and privacy
 

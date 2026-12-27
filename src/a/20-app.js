@@ -34,6 +34,7 @@ const pos = (e, r) => { r = r && r.width ? r : main.getBoundingClientRect(); ret
 function down(e) {
   if (e.button) return; e.preventDefault(); Snd.on(); const q = pos(e), p = { id: e.pointerId, x: q.x, y: q.y, x0: q.x, y0: q.y, t: T, type: e.pointerType, alone: ptrs.size === 0 };
   try { main.setPointerCapture(e.pointerId); } catch (z) { /* fine without */ } if (!p.alone) for (const o of ptrs.values()) o.alone = false; ptrs.set(e.pointerId, p);
+  if (scr === Draw && !p.alone && Draw.startPinch(p)) return;
   if (scr === Draw && Draw.act) { scr.down(p); return; }
   const b = (scr.btns || []).find(b => Math.hypot(b.x - q.x, b.y - q.y) < b.r); if (b && !b.off && !(scr === Draw && T - Draw.lastLift < (b.q ? .12 : .4))) { p.btn = b; pressed = b.x + ',' + b.y; return; }
   if (b && !b.off) { p.dead = 1; return; } scr.down(p);
@@ -57,9 +58,12 @@ function start(keep) {
   if (keep && keep.sect >= 0) Gallery.sect = keep.sect % SECT.length; go(Gallery); if (keep && keep.draw && PICS[keep.draw]) { Draw.id = keep.draw; go(Draw); }
   const [h, more] = hash; if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (test) { Tempo.many = more !== 'tempo'; Tempo.full = more === 'menu'; Tempo.dpr = more === 'many2' ? 2 : 0; Tempo.start(); } } if (hash.includes('lag')) Lag.start();      // address#m_zay opens the bunny
   main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);
-  main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY); }, { passive: false });
+  main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY);
+    else if (scr === Draw && !Draw.act && !Draw.pan && !Draw.sh.todo && !Draw.late && Draw.onPaper(pos(e))) {
+      const {x, y} = pos(e); Draw.zoomAt(Draw.zoom * Math.exp(-e.deltaY * .002), x, y);
+    } }, { passive: false });
   for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'gesturestart', 'contextmenu', 'dblclick', 'selectstart']) document.addEventListener(n, e => { if (e.cancelable) e.preventDefault(); if (n === 'touchend') Snd.on(); if (n === 'touchstart' || n === 'touchmove') prune(e); }, { passive: false });
   self.addEventListener('keydown', e => { if (scr !== Draw || !(e.ctrlKey || e.metaKey)) return; const k = (e.key || '').toLowerCase(), z = k === 'z' || k === 'я'; if (z && !e.shiftKey) { e.preventDefault(); Draw.undo(); } else if ((z && e.shiftKey) || k === 'y' || k === 'н') { e.preventDefault(); Draw.redo(); } });
-  let f1, f2; self.addEventListener('resize', () => { clearTimeout(f1); clearTimeout(f2); f1 = setTimeout(fit, 120); f2 = setTimeout(fit, 600); }); main.addEventListener('contextrestored', redraw); document.addEventListener('visibilitychange', () => { if (document.hidden) { for (const id of [...ptrs.keys()]) lost({ pointerId: id }); if (scr === Draw) Draw.keep(); Box.flush(true); Box.push(); Snd.close(); } }); self.addEventListener('pagehide', () => { if (scr === Draw) { if (Draw.act) Draw.lift(Draw.act); Draw.keep(); } Box.flush(true); Box.push(); });
+  let f1, f2; self.addEventListener('resize', () => { clearTimeout(f1); clearTimeout(f2); f1 = setTimeout(fit, 120); f2 = setTimeout(fit, 600); }); main.addEventListener('contextrestored', redraw); document.addEventListener('visibilitychange', () => { if (document.hidden) { for (const id of [...ptrs.keys()]) lost({ pointerId: id }); if (scr === Draw) Draw.keep(); Box.flush(true); Box.push(); Snd.close(); } }); self.addEventListener('pagehide', () => { if (scr === Draw) { Draw.resumeInk(true); if (Draw.act) Draw.lift(Draw.act); Draw.keep(); } Box.flush(true); Box.push(); });
   self.requestAnimationFrame(loop); if (!test) Box.cloud();
 }

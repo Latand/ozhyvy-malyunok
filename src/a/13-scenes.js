@@ -8,7 +8,19 @@ const House = {
     const old = this.holes; this.holes = [...pic.wins.map(w => [...w, 0]), [...pic.door, 1]].map((q, i) => ({ x: this.x0 + q[0] * this.k, y: this.y0 + q[1] * this.k, w: q[2] * this.k, h: q[3] * this.k, door: q[4], round: !q[4] && i === 2, open: !first && old ? old[i].open : 0, a: !first && old ? old[i].a : 0, s: !first && old ? old[i].s : null }));
   },
   resize() { this.lay(); },
-  guest() { const all = [...herOnes(this.id), 'vuhastyk', 'm_kit', 'k_rog', 'm_zay', 'r_ved', 'k_puh', 'm_pes', 'k_try', 'm_sova', 'k_hmar', 'r_lyal'].filter((v, i, a) => a.indexOf(v) === i && Views.handy(v)), id = all[this.who++ % all.length], s = Box.shown(id); return Object.assign(sprite(id, clamp(this.holes[0].h * 2 / 1000 * DPR, .2, .6), s && s.d ? s : null), { id }); },
+  guest() {
+    // A window needs one visitor, not a full replay of every drawing in the album.
+    const ready = ['vuhastyk', 'm_kit', 'k_rog', 'm_zay', 'r_ved', 'k_puh', 'm_pes', 'k_try', 'm_sova', 'k_hmar', 'r_lyal'];
+    const all = [...new Set([...herOnes(this.id), ...ready])];
+    let id, s;
+    for (let n = 0; n < 3; n++) {
+      const candidate = all[this.who++ % all.length];
+      if (Views.handy(candidate)) { id = candidate; s = Box.shown(id); break; }
+    }
+    // The whole collection may still be loading.
+    if (!id) id = ready[Math.floor(this.who / 3) % ready.length];
+    return Object.assign(sprite(id, clamp(this.holes[0].h * 2 / 1000 * DPR, .2, .6), s && s.d ? s : null), { id });
+  },
   draw(c, dt) {
     lay1(c, this.bg); const party = T < this.party, k = back((T - this.t0) * 2);
     c.save(); c.translate(W / 2, this.y); c.scale(1, k); c.translate(-W / 2, -this.y); putSprite(c, this.sp, W / 2, this.y, this.h, { rot: party ? Math.sin(T * 8) * .012 : 0 });
