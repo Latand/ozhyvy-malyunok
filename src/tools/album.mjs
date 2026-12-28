@@ -59,3 +59,49 @@ for (const sect of [...SECT.keys(), 0]) {
 }
 assert.deepEqual(g.err, []);
 console.log('Album: old and current saves, migration, undo/redo, eviction, reload and all gallery sections passed.');
+
+// Opening a template during a cold restore must not date an empty painting
+// ahead of the one still on disk. An early real stroke keeps both versions.
+for (const action of ['template','paint','chooser','away']) {
+  const t=game({w:680,h:460}), {Box:B,Draw:D,Chooser:C,Gallery:A,go}=t.G;
+  const saved={t:11,d:1,o:[{c:1,f:3,bkg:1,v2:1,v3:1}]};
+  const raw=B.pack(saved), writes=[], reads=[];
+  const open={result:{transaction:()=>({objectStore:()=>({
+    getAll:(from,n)=>{const q={from,n};reads.push(q);return q;}, put:v=>writes.push(v)
+  })})}};
+  t.self.indexedDB={open:()=>open};
+  t.self.IDBKeyRange={lowerBound:(id,exclusive)=>({id,exclusive})};
+  B.open();open.onsuccess();
+  assert.equal(reads[0].n,8);
+  if(action==='chooser')C.open('r_kyt');
+  else {
+    D.open('r_kyt',true);
+    if (action==='paint') {
+      D.pick(4);D.bucket=true;const [x,y]=D.big();
+      t.tap(D.ox+x*D.u,D.oy+y*D.u);
+      assert.ok(D.sh.ops.at(-1).f);
+    }
+    if (action==='away') go(A,true);
+  }
+  reads[0].result=Array.from({length:8},(_,i)=>({id:'gone'+i}));
+  reads[0].onsuccess();
+  assert.deepEqual(reads[1].from,{id:'gone7',exclusive:true});
+  reads[1].result=[{id:'r_kyt',t:11,v:raw}];reads[1].onsuccess();B.flush();
+  const row=B.get('r_kyt');
+  if(action==='paint') {
+    assert.equal(row.o.at(-1).c,4);assert.equal(row.q[0].c,1);
+    assert.equal(B.unpack(writes.at(-1).v).q[0].c,1);
+  } else {
+    assert.deepEqual(row.o,B.unpack(raw).o);assert.equal(writes.length,0);
+    if(action==='chooser')assert.ok(C.painted);
+    if(action==='template'){
+      D.open('r_kyt',false,true);assert.equal(D.stage,0);assert.ok(D.sh.st.length);
+      D.fresh();assert.equal(D.stage,2);assert.equal(D.sh.ops[0].c,1);
+    }
+  }
+  const id='r_obriy';
+  B.s[id]=B.header(B.pack({t:2,d:0,q:saved.o,q1:1,o:[{s:0,c:4,w:18,p:[44,44,88,88]}]}));
+  assert.ok(B.finished(id));B.read(id);assert.ok(B.finished(id));
+  assert.deepEqual(t.err,[]);
+}
+console.log('Cold template, older painting, early input, late chooser and batched restore passed.');

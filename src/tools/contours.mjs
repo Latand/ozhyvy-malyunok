@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { game } from './fake.mjs';
 
 const { G, err } = game();
-const { Sheet, PICS, regions, modeOf } = G;
+const { Sheet, PICS, regions } = G;
 const ids = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(PICS);
 const sheet = id => new Sheet(id, .5, { x: 0, y: 0, w: 1000, h: 1000 });
 let colours = 0, traced = 0, worst = 0;
@@ -32,7 +32,7 @@ for (const gap of [4, 38]) {
 
 for (const id of ids) {
   const s = sheet(id);
-  if (modeOf(id) !== 'paint') s.prepare({ k: 2, v3: 1 });
+  s.prepare({ k: 2, v3: 1 });
   const { n, lab, bg } = regions(s.pg);
   assert.ok(n > 1 && bg && !lab.includes(0), id + ': missing area');
   assert.equal(s.area(998, 998), bg, id + ': outside');
@@ -59,11 +59,10 @@ for (const id of ids) {
   colours += n - 1;
   s.free();
 
-  if (modeOf(id) === 'paint') continue;
   // Exercise the hand-drawn branch with a repeatable wobble on every guided run.
   const hand = sheet(id);
   hand.ops = hand.st.flatMap(step => step.runs.map(run => ({
-    s: step.si, w: 28, guide: .65, ...(hand.mode === 'dark' ? { b: 2 } : { c: 3 }),
+    s: step.si, w: 28, guide: .65, a:68, fit:1, ...(hand.mode === 'dark' ? { b: 2 } : { c: 3 }),
     p: run.p.flatMap(([x, y], j) => [Math.round(x + 9*Math.sin(j*.7)), Math.round(y + 9*Math.cos(j*.5))])
   })));
   hand.prepare({ k: 3, v3: 1 });

@@ -1,4 +1,4 @@
-/* A small, local nudge towards the visible outline of the chosen step.
+/* A local nudge towards the visible outline of the chosen step.
    Input and output are picture coordinates. Only ink moves: coverage uses
    the finger's path. Keep the original screen scale for identical replay. */
 const [traceGuide, traceSupport] = (() => {
@@ -23,11 +23,11 @@ const [traceGuide, traceSupport] = (() => {
     return grid;
   }
   const ease = t => t * t * (3 - 2 * t);
-  function project(step, u, a, measure) {
+  function project(step, u, a, measure, fit) {
     const grid = index(step.runs), unit = Math.min(2, 1 / u), reach = 28 * unit;
     // A missing strength means an older recording. Replay its exact pull.
     const strength = a === undefined ? 1 : Math.min(100, Math.max(1, a)) / 100;
-    const quiet = a === undefined ? 1.8 : 1.8 / (u * unit);
+    const quiet = a === undefined ? 1.8 : (fit ? .65 : 1.8) / (u * unit);
     return (x, y) => {
       const nearby = grid.get(key(x, y));
       if (!nearby) return measure ? Infinity : [x, y];
@@ -52,6 +52,14 @@ const [traceGuide, traceSupport] = (() => {
         } else gain = ease(Math.min(1, (Math.sqrt(limit) - Math.sqrt(best)) / (4 * unit)));
       }
       const d = Math.sqrt(best) / unit;
+      // New ink stays near the guide even on a first attempt. Keep subpixel
+      // movements, crossings and intentional detours under the pen's control.
+      if (fit) {
+        const pull = Math.min(10, (.44 + strength*.32) * (d - quiet));
+        const amount = gain * pull * ease(Math.min(1, (28-d)/10)) / d;
+        return [x+amount*vx, y+amount*vy];
+      }
+      // Earlier recordings must keep their exact contours and fill regions.
       // Leave small details alone, move at most 4 screen pixels and
       // release gradually when the child leaves the guide on purpose.
       if (a !== undefined) gain *= strength * (.55 + .45 * ease(Math.min(1, (d - quiet) / 8)));
@@ -95,5 +103,5 @@ const [traceGuide, traceSupport] = (() => {
     }
     return Math.min(100, Math.round(total / weight + 14 * restarts));
   }
-  return [(step, u, a) => project(step, u, a, false), support];
+  return [(step, u, a, fit) => project(step, u, a, false, fit), support];
 })();

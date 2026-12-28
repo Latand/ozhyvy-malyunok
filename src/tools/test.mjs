@@ -5,7 +5,7 @@ const ok = (c, m) => { if (!c) bad.push(m); };
 const [part, of] = (process.env.PART || '0/1').split('/').map(Number); let nr = 0;   // PART=1/3: the second third of the pictures
 for (const id in G.PICS) {
   if (nr++ % of !== part) continue;
-  if (G.modeOf(id) === 'paint') continue; D.open(id); g.step(300); g.tap(D.slots[0].x, D.slots[0].y); const n = D.sh.st.length;
+  D.open(id); g.step(300); g.tap(D.slots[0].x, D.slots[0].y); const n = D.sh.st.length;
   for (let i = 0; i < n; i++) {
     const was = D.sh.st.map(s => s.done); g.trace(i, w < 600 ? 14 : 9); g.step(520); g.step(400); const st = D.sh ? D.sh.st : [];
     if (!D.fin) { if (!st[i].done) { g.trace(i, 4); g.step(900); ok(st[i].done || D.fin, `${id}: part ${st[i].s} not ready after two passes, ${(D.sh.share(st[i]) * 100).toFixed(0)}%`); if (st[i].done) ok(false, `${id}: part ${st[i].s} needed a second pass`); }

@@ -79,3 +79,18 @@ for (const a of [precise, fresh, wobbly, again, 100]) {
   assert.deepEqual(guide({ runs: [row(490), row(510)] }, 1, a)(90, 500), [90, 500]);
 }
 console.log('Accuracy, local retries, bounds and saved support OK');
+
+// Only new guided strokes opt into the stronger correction. At a crossing
+// or outside the local target range the child still has full control.
+for (const u of [.28,.62,1,2,4]) {
+  const updated=guide(line,u,68,1), prior=guide(line,u,68);
+  const shift=(fn,e)=>u*(500+e/u-fn(210,500+e/u)[1]);
+  assert.ok(shift(updated,8)>2*shift(prior,8));
+  for(let e=0;e<=34;e+=.1) {
+    const dx=shift(updated,e);
+    assert.ok(dx>=-1e-8 && dx<=Math.min(e*.76,10)+1e-8);
+    if (e<=.6 || e>=28) assert.ok(Math.abs(dx)<1e-8);
+  }
+  assert.deepEqual(guide({runs:[row(490),row(510)]},u,100,1)(90,500),[90,500]);
+  console.log('Scale',u,'8px deviation after correction:',(8-shift(updated,8)).toFixed(2));
+}

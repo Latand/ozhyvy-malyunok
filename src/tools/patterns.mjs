@@ -65,7 +65,7 @@ if(process.argv.includes('--all')) {
   let i=0;
   for(const id of Object.keys(G.PICS)) {
     const s=new G.Sheet(id,.5,{x:0,y:0,w:1000,h:1000});
-    if(G.modeOf(id)!=='paint')s.prepare({k:2,v3:1});
+    s.prepare({k:2,v3:1});
     const {lab,bg,size}=G.regions(s.pg);
     let f=0;
     for(let r=1;r<size.length;r++)if(r!==bg && size[r]>size[f])f=r;

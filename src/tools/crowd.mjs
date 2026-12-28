@@ -2,7 +2,7 @@
 // Exercise the real IndexedDB read callback with synthetic rows, without disk I/O or a browser profile.
 import { game } from './fake.mjs';
 import assert from 'node:assert/strict';
-const [count = 81, strokes = 600, points = 120] = process.argv.slice(2).map(Number);
+const [count = Infinity, strokes = 600, points = 120] = process.argv.slice(2).map(Number);
 const g = game(), { Box, Draw, Gallery, House, PICS, modeOf, herOnes, go, sheetPic } = g.G, id = 'r_kyt';
 const ids = [id, ...Object.keys(PICS).filter(k => k !== id)].slice(0, count);
 const sample = Array.from({length: strokes}, (_, j) => {
@@ -12,7 +12,7 @@ const sample = Array.from({length: strokes}, (_, j) => {
 });
 const record = { t: 42, d: 1, o: sample };
 const paint = Box.pack(record), line = Box.pack({ ...record, o: [{k: 1}, ...sample] });
-const rows = ids.map(k => ({ id: k, t: record.t, v: modeOf(k) === 'paint' ? paint : line }));
+const rows = ids.map(k => ({ id: k, t: record.t, v: k === id ? paint : line }));
 const read = { result: rows }, db = { transaction: () => ({ objectStore: () => ({ getAll: () => read }) }) };
 const open = { result: db };
 g.self.indexedDB = { open: () => open };

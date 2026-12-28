@@ -3,6 +3,7 @@
    the page closes, in localStorage. The owner's private data on the account gets a copy when that is available.
    KEY1 is where earlier versions of the game kept the drawings: they are read, and go only when there is no room and the database has confirmed its copy. */
 const KEY1 = 'ozhyvy-1:', KEY = 'ozhyvy-2:', Box = {
+  restoring: false, early: new Set(),
   s: {}, had: new Set(), tries: 0, db: null, dirty: new Set(), busy: false, onload: null, wait: new Set(), safe: {}, idb: null,
   /* a stroke as text. It never changes once it is finished, so the text is made once; the points go as small steps, one sign for each number */
   op(a) {
@@ -21,7 +22,11 @@ const KEY1 = 'ozhyvy-1:', KEY = 'ozhyvy-2:', Box = {
   header(s) {
     const h = /^\{"t":(\d+),"d":([01]),"q1":[01],"pt":[\d.eE+-]+,"o":\[/.exec(s);
     if (!h || !(s.endsWith(']}') || s.endsWith(',"q":0}'))) return Box.unpack(s);
-    return { _raw: s, t: +h[1], d: +h[2], hasOps: s[h[0].length] !== ']', hasOld: s.endsWith(']}') };
+    const start=h[0].length, hasOps=s[start]!==']', hasOld=s.endsWith(']}');
+    // Read just the first operation's small header, never its encoded path.
+    const first = hasOld && hasOps ? s.slice(start,start+256).split(/"v":|}/,1)[0] : '';
+    const direct = /"[rfx]":/.test(first) || (/"e":1/.test(first) && !/"trace":1/.test(first));
+    return { _raw:s, t:+h[1], d:+h[2], hasOps, hasOld, direct };
   },
   read(id) {
     const r = Box.s[id]; if (!r || !r._raw) return r;
@@ -38,7 +43,7 @@ const KEY1 = 'ozhyvy-1:', KEY = 'ozhyvy-2:', Box = {
   finished(id) {
     const r = Box.s[id]; if (!r) return false;
     if (!r._raw) return !!(Box.shown(id) || {}).d;
-    return !!r.d || (r.hasOld && !(r.hasOps && modeOf(id) === 'paint'));
+    return !!r.d || (r.hasOld && !(r.direct && themeOf(id) === 'paint'));
   },
   load() {
     for (const id in PICS) for (const k of [KEY1, KEY]) { try { const s = localStorage.getItem(k + id); if (!s) continue; const v = Box.header(s); if (!Box.s[id] || v.t >= Box.s[id].t) { Box.s[id] = v; Box.had.add(id); } } catch (e) { /* a broken record is a clean sheet */ } }
@@ -46,29 +51,78 @@ const KEY1 = 'ozhyvy-1:', KEY = 'ozhyvy-2:', Box = {
   },
   /* the browser's database. What it holds is newer than localStorage unless the page was closed in the middle of a stroke */
   open() {
+    const stop = () => { Box.restoring=false; Box.early.clear(); };
     try {
-      const q = self.indexedDB.open('ozhyvy', 1); q.onupgradeneeded = () => q.result.createObjectStore('pic', { keyPath: 'id' }); q.onerror = () => {}; q.onblocked = () => {};
+      const q = self.indexedDB.open('ozhyvy', 1); Box.restoring=true;
+      q.onupgradeneeded = () => q.result.createObjectStore('pic', { keyPath: 'id' });
+      q.onerror = stop;
       q.onsuccess = () => {
-        const b = q.result; b.onversionchange = () => { b.close(); Box.idb = null; }; const g = b.transaction('pic').objectStore('pic').getAll(); g.onerror = () => {};
-        g.onsuccess = () => {
-          for (const v of g.result) { if (!PICS[v.id]) continue; try { const mine = Box.s[v.id]; if (mine && mine.t >= v.t) { if (mine.t === v.t) Box.safe[v.id] = v.t; continue; } Box.take(v.id, Box.header(v.v)); Box.safe[v.id] = v.t; } catch (e) { /* a broken record */ } }
-          Box.idb = b; for (const id in Box.s) if (Box.s[id].t && Box.safe[id] !== Box.s[id].t) Box.wait.add(id); if (Box.wait.size) Box.later(1500);
+        const b=q.result, range=self.IDBKeyRange;
+        b.onversionchange = () => { b.close(); Box.idb=null; stop(); };
+        // Bound the amount of serialized drawing data delivered in one task.
+        // Fetch the next group in its own transaction so input can run between groups.
+        const batch = after => {
+          const store=b.transaction('pic').objectStore('pic');
+          const read=range ? store.getAll(after ? range.lowerBound(after,true) : undefined,8) : store.getAll();
+          read.onerror=stop;
+          read.onsuccess=() => {
+            for (const v of read.result) {
+              if (!PICS[v.id]) continue;
+              try {
+                const mine=Box.s[v.id];
+                if (Box.early.has(v.id)) {
+                  // First real stroke came in before the album. Preserve both
+                  // versions, with the saved one reachable behind the new sheet.
+                  const fresh=Box.get(v.id);
+                  if (!fresh.q) { Box.behind(fresh,Box.unpack(v.v)); Box.save(v.id); }
+                  continue;
+                }
+                if (mine && mine.t>=v.t) { if (mine.t===v.t) Box.safe[v.id]=v.t; continue; }
+                Box.take(v.id,Box.header(v.v)); Box.safe[v.id]=v.t;
+              } catch (e) { /* a broken record */ }
+            }
+            if (range && read.result.length===8) { batch(read.result[7].id); return; }
+            stop(); Box.idb=b;
+            for (const id in Box.s) if (Box.s[id].t && Box.safe[id]!==Box.s[id].t) Box.wait.add(id);
+            if (Box.wait.size) Box.later(1500);
+          };
         };
+        batch();
       };
-    } catch (e) { /* localStorage it is */ }
+    } catch (e) { stop(); }
   },
+  behind(current, saved) {
+    if (!current || current.q) return;
+    current.q = saved.o.length ? saved.o : saved.q || null;
+    current.q1 = saved.o.length ? saved.d : saved.q1;
+  },
+  template(r) { return !r.t && !r.q && (!r.o.length || (r.o.length===1 && r.o[0].k===2)); },
   /* a newer record from the database */
   take(id, r) {
     const live = scr === Draw && Draw.id === id && Draw.sh, c = Box.s[id];
     if (live && r._raw) r = Box.unpack(r._raw);
-    if (live && (Draw.act || Draw.past.length)) { if (!c.q) c.q = r.d ? r.o : r.q; return; }        // she is drawing already: hers stays, the older one is kept behind it
-    Box.s[id] = r; Box.had.add(id); if (live) { Draw.settled(); Draw.sh.ops = r.o; Draw.rec = r; Draw.changed = false; Draw.sh.free(); Draw.sh = null; Draw.enter(); } if (scr === Chooser) Chooser.pic = null; if (Box.changed) Box.changed(id);
+    if (live && (Draw.act || (Draw.past.length && !Box.template(c)))) {
+      Box.behind(c,r); return;
+    }
+    Box.s[id]=r; Box.had.add(id);
+    if (live) {
+      const colouring=Draw.stage===2 && Box.template(c);
+      Draw.settled(); Draw.changed=false; Draw.sh.free(); Draw.sh=null; Draw.enter();
+      if (colouring && Draw.stage<2) Draw.colour();
+    }
+    if (scr===Chooser && Chooser.id===id) Chooser.refresh();
+    Box.changed?.(id);
   },
   get(id) { return Box.read(id) || (Box.s[id] = { o: [], d: 0, q: null, t: 0 }); },
   has(id) { const r = Box.s[id]; return !!r && (r._raw ? r.hasOps || r.hasOld : r.o.length > 0 || !!r.q); },
   /* the drawing to show: the finished one, or the previous finished one while the new one is not ready */
-  shown(id) { const r = Box.read(id); if (!r) return null; const pt = r.pt || 1.5; if (r.d || (modeOf(id) === 'paint' && r.o.length) || (r.q && (ownLesson(r.o)>=3 || r.o.some(o=>o.v3 && !o.e && (o.r!==undefined || o.f!==undefined || o.bkg))))) return { o: r.o, d: r.d ? 1 : 0, pt }; if (r.q) return { o: r.q, d: 1, pt }; return r.o.length ? { o: r.o, d: 0, pt } : null; },
-  save(id) { if (Box.off) return; const r = Box.get(id); delete r._source; r.t = Math.max(Date.now(), (r.t || 0) + 1); Box.wait.add(id); Box.dirty.add(id); Box.later(900); clearTimeout(Box.tm); Box.tm = setTimeout(Box.push, 2500); },
+  shown(id) { const r = Box.read(id); if (!r) return null; const pt = r.pt || 1.5; if (r.d || (modeOf(id, r.o) === 'paint') || (r.q && (ownLesson(r.o)>=3 || r.o.some(o=>o.v3 && !o.e && (o.r!==undefined || o.f!==undefined || o.bkg))))) return { o: r.o, d: r.d ? 1 : 0, pt }; if (r.q) return { o: r.q, d: 1, pt }; return r.o.length ? { o: r.o, d: 0, pt } : null; },
+  save(id) { if (Box.off) return; const r = Box.get(id);
+    if (Box.restoring && !r.t) {
+      if (Box.template(r)) return;
+      Box.early.add(id);
+    }
+    delete r._source; r.t = Math.max(Date.now(), (r.t || 0) + 1); Box.wait.add(id); Box.dirty.add(id); Box.later(900); clearTimeout(Box.tm); Box.tm = setTimeout(Box.push, 2500); },
   /* writing waits for a pause between the strokes, but not longer than six seconds */
   later(ms) { const n = Date.now(); if (!Box.since) Box.since = n; clearTimeout(Box.tl); Box.tl = setTimeout(() => { if (scr === Draw && Draw.act && Date.now() - Box.since < 6000) Box.later(300); else Box.flush(); }, Math.max(0, Math.min(ms, Box.since + 6000 - n))); },
   /* last: the page may be closing, and only localStorage is sure to be written in time */

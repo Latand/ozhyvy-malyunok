@@ -11,7 +11,7 @@ function drawnPage(sheet, mark) {
     c.lineCap = c.lineJoin = 'round';
     for (const o of sheet.ops) {
       if (!o.p || !o.p.length || o.m || o.l) continue;
-      const guide = o.guide && sheet.st[o.s] && traceGuide(sheet.st[o.s], o.guide, o.a);
+      const guide = o.guide && sheet.st[o.s] && traceGuide(sheet.st[o.s], o.guide, o.a, o.fit);
       const at = i => guide ? guide(o.p[i], o.p[i+1]) : [o.p[i], o.p[i+1]];
       let [x, y] = at(0);
       c.lineWidth = o.b === undefined ? o.w : o.w * .8;

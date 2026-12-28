@@ -6,7 +6,16 @@
 const GLOW = ['#ffe14d', '#ff6fb5', '#9be8ff', '#c79bff', '#5ff0d0', '#fff2b8', '#7dff6b', '#ff9a4d'];   // star heart flake flower bubble moon neon rainbow
 const SOFT = ['#ff9d9d', '#ffc48f', '#ffe27a', '#9ee1a5', '#95cdff', '#c4a6ff', '#ffafd7', '#e3b284'], GLOWFILL = ['#5a35b8', '#8f2f73', '#2a5f9e', '#5b3aa8', '#1f7a78', '#4a4ab0', '#1f6f5a', '#6a35a8'];
 const SO = c => typeof c === 'string' ? mix(c, '#ffffff', .5) : SOFT[c];
-const modeOf = id => PICS[id] && PICS[id].mode || (id[0] === 'n' ? 'dark' : id[0] === 'r' ? 'paint' : 'line');   // a picture may say itself: mode 'line', 'paint' or 'dark'
+// The theme of a picture no longer restricts the tools. Old colouring-only
+// records start with paint directly on the paper, without a k transition.
+// Keep their original layer and region numbers, including through undo.
+const themeOf = id => PICS[id]?.mode || (id[0] === 'n' ? 'dark' : id[0] === 'r' ? 'paint' : 'line');
+function modeOf(id, ops) {
+  const theme = themeOf(id);
+  if (theme !== 'paint') return theme;
+  const o = ops?.[0];
+  return o && (o.r !== undefined || o.f !== undefined || o.x !== undefined || (o.e && !o.trace)) ? 'paint' : 'line';
+}
 const rand = n => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
 const clampG = v => Math.max(0, Math.min(249, v / 4)), PAD = 60, GN = 250;                          // grid for "how much of the area is painted": 4 units a cell
 
@@ -29,16 +38,16 @@ const isLineBrush = b => b >= 6;
 
 class Sheet {
   /* k: device pixels in a picture unit; box: the visible paper in picture units; pt: picture units in one point of the screen */
-  constructor(id, k, box = { x: -PAD, y: -PAD, w: 1000 + PAD * 2, h: 1000 + PAD * 2 }, pt = 1.5, only = null) {
-    this.id = id; this.pic = PICS[id]; this.mode = modeOf(id); this.k = k; this.box = box; this.pt = pt; this.ops = [];
+  constructor(id, k, box = { x: -PAD, y: -PAD, w: 1000 + PAD * 2, h: 1000 + PAD * 2 }, pt = 1.5, only = null, mode = modeOf(id)) {
+    this.id = id; this.pic = PICS[id]; this.mode = mode; this.k = k; this.box = box; this.pt = pt; this.ops = [];
     this.ink = newCanvas(Math.max(1, Math.ceil(box.w * k)), Math.max(1, Math.ceil(box.h * k))); this.c = this.ink.getContext('2d'); this.unit(this.c);
     this.tmp = null; this.only = only; this.reset();
   }
   unit(c) { c.setTransform(this.k, 0, 0, this.k, -this.box.x * this.k, -this.box.y * this.k); c.lineCap = c.lineJoin = 'round'; }
   reset() {
-    this.qu = this.todo = null; this.forget(); this.touch(0, 0, this.ink.width, this.ink.height);
+    this.stencil = null; this.partAt = 0; this.qu = this.todo = null; this.forget(); this.touch(0, 0, this.ink.width, this.ink.height);
     this.c.save(); this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.clearRect(0, 0, this.ink.width, this.ink.height); this.c.restore();
-    free(this.pc, this.dl); this.pc = this.dl = this.grid = this.fx = this.pg = null; this.dn = this.dg = 0;
+    free(this.pc); this.pc = this.grid = this.fx = this.pg = null; this.dn = this.dg = 0;
     if (this.mode === 'paint') this.areas(colourPage(this.pic));
     else {
       this.st = steps(this.pic).map((s, si) => {
@@ -69,9 +78,9 @@ class Sheet {
     const n = w > 512 || h > 512 ? 'big' : 'tmp', o = this[n]; if (o && o.width >= w && o.height >= h) return o.getContext('2d');
     free(o); return (this[n] = newCanvas(Math.max(w, 512), Math.max(h, 512))).getContext('2d');
   }
-  free() { this.qu = this.todo = null; this.forget(); free(this.ink, this.tmp, this.big, this.pc, this.dl); this.tmp = this.big = this.pc = this.dl = null; }
+  free() { this.stencil = null; this.partAt = 0; this.qu = this.todo = null; this.forget(); free(this.ink, this.tmp, this.big, this.pc); this.tmp = this.big = this.pc = null; }
   /* the pieces of a stroke wait here, and all that came since the last frame goes through the mask of its area at once */
-  flush() { const q = this.qu; if (!q) return; this.qu = null; this.inside(q.o.r, q.b, t => { for (const [i, end] of q.i) brush(t, q.o, i, end); }, q.o.e ? 'destination-out' : null); }
+  flush() { const q = this.qu; if (!q) return; this.qu = null; if (q.detail) { this.printDetails(q); return; } this.inside(q.o.r, q.b, t => { for (const [i, end] of q.i) brush(t, q.o, i, end); }, q.o.e ? 'destination-out' : null); }
   touch(X, Y, w, h) { for (const n of ['dirt', 'hot']) { const d = this[n]; if (!d) this[n] = [X, Y, X + w, Y + h]; else { d[0] = Math.min(d[0], X); d[1] = Math.min(d[1], Y); d[2] = Math.max(d[2], X + w); d[3] = Math.max(d[3], Y + h); } } }     // what has changed, in points of the sheet
   /* remember the paint as it is now. `before` holds the whole sheet at the last mark; every older mark keeps only the piece that its action changed */
   shoot(at) {
@@ -101,12 +110,14 @@ class Sheet {
     if (this.pg) return;
     this.catchUp();
     if (!this.dry) this.outlines(mark);
+    this.stencil = null;
     this.ops.push(mark); this.dg = this.dn;
     if (this.only) return;
     this.areas(mark.k === 2 ? colourPage(this.pic, !!mark.v3) : drawnPage(this, mark));
     this.pc = newCanvas(this.ink.width, this.ink.height); this.unit(this.pc.getContext('2d'));
   }
   outlines(mark) {
+    this.stencil = null;
     if (mark.k === 4) return;
     const page = colourPage(this.pic), full = mark.k === 2;
     const layer = lineSheet(page, Math.round(1000 * this.k), this.mode === 'dark' ? '#ede6ff' : DARKLINE,
@@ -131,12 +142,50 @@ class Sheet {
   /* the small lines that nobody drew */
   small() { const l = lineSheet(this.pic, Math.round(1000 * this.k), this.mode === 'dark' ? '#e9e2ff' : DARKLINE, p => !p.s, false, this.only, .7), c = this.c; c.save(); c.globalCompositeOperation = 'destination-over'; c.drawImage(l, 0, 0, 1000, 1000); c.restore(); free(l); }
   /* the finger goes over the small lines */
-  reveal(o, ax, ay, X, Y) {
-    if (this.dry) { this.cells(ax, ay, X, Y, o.w / 2, 2); return; }
-    const c = this.c, k = this.k, B = this.box, h = o.w / 2 + 2, x0 = Math.max(0, Math.floor((Math.min(ax, X) - h - B.x) * k)), y0 = Math.max(0, Math.floor((Math.min(ay, Y) - h - B.y) * k)), w = Math.min(this.ink.width, Math.ceil((Math.max(ax, X) + h - B.x) * k)) - x0, q = Math.min(this.ink.height, Math.ceil((Math.max(ay, Y) + h - B.y) * k)) - y0;
-    if (!this.dl) this.dl = lineSheet(this.pic, Math.round(1000 * k), '#000000', p => !p.s, false, this.only, .85);
-    if (w > 0 && q > 0) { const t = this.scratch(w, q); t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.clearRect(0, 0, w, q); t.beginPath(); t.rect(0, 0, w, q); t.clip(); t.setTransform(k, 0, 0, k, -B.x * k - x0, -B.y * k - y0); t.lineCap = 'round'; t.strokeStyle = o.b !== undefined ? GLOW[o.b] : CO(o.c); t.lineWidth = o.w; t.beginPath(); t.moveTo(ax, ay); t.lineTo(X + .1, Y); t.stroke(); t.globalCompositeOperation = 'destination-in'; t.drawImage(this.dl, 0, 0, 1000, 1000); t.restore(); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(t.canvas, 0, 0, w, q, x0, y0, w, q); c.restore(); }
-    this.cells(ax, ay, X, Y, o.w / 2, 2);
+  // Collect a frame of detail strokes. Clip once instead of copying a scratch
+  // canvas and compositing the whole sheet for each Apple Pencil sample.
+  reveal(o, ax, ay, x, y) {
+    if (!this.mute) this.cells(ax, ay, x, y, o.w / 2, 2);
+    if (this.dry) return;
+    const colour = o.b !== undefined ? GLOW[o.b] : CO(o.c);
+    if (this.qu && (this.qu.o !== o || this.qu.xy.length >= 98)) this.flush();
+    const q = this.qu || (this.qu = { detail: true, o, colour, xy:[ax, ay], x:ax, y:ay, X:ax, Y:ay });
+    q.xy.push(x,y);
+    q.x = Math.min(q.x,x); q.y = Math.min(q.y,y); q.X = Math.max(q.X,x); q.Y = Math.max(q.Y,y);
+  }
+  printDetails(q) {
+    const c = this.c, r = q.o.w/2, p = q.xy, h = r+2;
+    const x = Math.max(0, q.x-h), y = Math.max(0, q.y-h);
+    const w = Math.min(1000, q.X+h)-x, d = Math.min(1000, q.Y+h)-y;
+    if (w<=0 || d<=0) return;
+    if (!this.stencil) this.stencil = detailStencil(this.pic, Math.min(1536, Math.round(1000*this.k)), this.only);
+    // Each capsule winds in the same direction so overlapping segments add.
+    c.save(); c.beginPath();
+    for (let i=2; i<p.length; i+=2) {
+      const ax=p[i-2], ay=p[i-1], bx=p[i], by=p[i+1];
+      if (i>2 && ax===bx && ay===by) continue;
+      const theta = Math.atan2(by-ay,bx-ax), lo = theta-Math.PI/2, hi = theta+Math.PI/2;
+      c.moveTo(bx+Math.cos(lo)*r,by+Math.sin(lo)*r);
+      c.arc(bx,by,r,lo,hi); c.arc(ax,ay,r,hi,hi+Math.PI); c.closePath();
+    }
+    const {tiles,u,n}=this.stencil;
+    c.clip(); c.scale(1/u,1/u); c.fillStyle=q.colour;
+    for(let j=Math.floor(y*u/96); j<=Math.min(n-1,Math.floor((y+d)*u/96)); ++j)
+      for(let i=Math.floor(x*u/96); i<=Math.min(n-1,Math.floor((x+w)*u/96)); ++i){
+        const mask=tiles[j*n+i];
+        if(mask)c.fill(mask);
+      }
+    c.restore();
+  }
+  // Saved detail strokes need no brush simulation. Replay a bounded piece
+  // even if the pen stayed down for several thousand samples.
+  details(o, from, to) {
+    const p=o.p;
+    for(let i=from;i<to;i+=2) {
+      const a=i?i-2:0;
+      this.reveal(o,p[a],p[a+1],p[i],p[i+1]);
+    }
+    this.flush();
   }
   /* small lines under the finger: v 2 = seen, 1 = rubbed out again. How many are new */
   cells(ax, ay, X, Y, R, v) {
@@ -160,11 +209,13 @@ class Sheet {
   }
   begin(o) {
     this.catchUp(); o.p = o.p || []; o._n = 0; o._l = o.h || 0; o._k = 0;
+    // A first eraser stroke on a tracing sheet has no region either.
+    if (!this.pg && !this.ops.length && o.e && themeOf(this.id) === 'paint') o.trace = 1;
     if (this.mode === 'paint' && this.pg.modern) {
       o.v2 = 1;
       if (this.pg.least === 25) o.v3 = 1;
     }
-    if (o.guide && this.st && this.st[o.s]) { o._guide = traceGuide(this.st[o.s], o.guide, o.a); o._path = []; }
+    if (o.guide && this.st && this.st[o.s]) { o._guide = traceGuide(this.st[o.s], o.guide, o.a, o.fit); o._path = []; }
     this.ops.push(o); return o;
   }
   add(o, x, y) {
@@ -310,9 +361,17 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   wipe(r) { const B = this.box; this.inside(r, this.span(r), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); this.setArea(r, 0); }
   /* put a whole saved drawing on the sheet */
   play(ops) {
+    // Deferred views and miniatures may receive their source only here.
+    if (!this.ops.length && !this.pg && modeOf(this.id, ops) === 'paint') {
+      this.mode = 'paint'; this.st = this.dc = null; this.dn = 0;
+      if (ops[0].v3) this.areas(colourPage(this.pic));
+    }
     if (this.mode === 'paint' && !this.ops.length && ops.length && !ops[0].v3)
       this.areas(ops[0].v2 ? colourPage(this.pic, false) : this.pic);
     for (const o of ops) {
+      if (o.m && o.p) {
+        this.details(o,0,o.p.length); this.ops.push(o); continue;
+      }
       if (o.k >= 2) { this.prepare(o); continue; }
       if (o.k) { this.mark(); continue; } if ((o.r !== undefined || o.f !== undefined || o.x !== undefined || o.z) && !this.pg) continue;
       if (o.f !== undefined) { this.fillArea(o.f, o.c, null, o.t, o.bkg, o.pat); this.setArea(o.f, 1, (o.t || 0) * 8 + closest(o.c) + 1, o.bkg); this.ops.push({ ...o }); continue; }
@@ -324,13 +383,27 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   }
   /* a saved drawing, everything about it but the paint; the paint comes from a ready view of the same drawing or, without one, waits for work() */
   load(ops, v) {
-    this.dry = 1; try { this.play(ops); } finally { this.dry = 0; } if (!v) { this.todo = this.ops.slice(); this.ti = 0; if (!this.todo.length) this.todo = null; return this; }
+    this.dry = 1; try { this.play(ops); } finally { this.dry = 0; } if (!v) { this.todo = this.ops.slice(); this.ti = this.partAt = 0; if (!this.todo.length) this.todo = null; return this; }
     const B = this.box, same = this.fits(v); for (const [q, c] of [[v.ink, this.c], [v.pc, this.pc && this.pc.getContext('2d')]]) if (q && c) { c.save(); if (same) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(q, 0, 0); } else { c.imageSmoothingQuality = 'high'; c.drawImage(q, v.box.x, v.box.y, v.box.w, v.box.h); } c.restore(); }
     this.soft = !same || !!v.soft; return this;
   }
   fits(v) { const a = v.box, b = this.box; return Math.abs(v.k - this.k) < 1e-6 && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < .01 && v.ink.width === this.ink.width && v.ink.height === this.ink.height; }
   /* paint some of the strokes that wait, for ms milliseconds or n strokes; true = all is there */
-  work(ms, n = 1e9) { const t = performance.now(); while (this.todo) { this.paint(this.todo[this.ti++]); if (this.ti >= this.todo.length) this.todo = null; else if (--n <= 0 || performance.now() - t > ms) return false; } return true; }
+  work(ms, n = 1e9) {
+    const t = performance.now();
+    while (this.todo) {
+      const o=this.todo[this.ti];
+      if (o.m && o.p) {
+        const end=Math.min(this.partAt+96,o.p.length);
+        this.mute=1;
+        try { this.details(o,this.partAt,end); } finally { this.mute=0; }
+        this.partAt=end<o.p.length ? end : 0;
+      } else this.paint(o);
+      if (!this.partAt && ++this.ti >= this.todo.length) this.todo = null;
+      else if (--n <= 0 || performance.now()-t > ms) return false;
+    }
+    return true;
+  }
   catchUp() { if (this.todo && !this.mute) this.work(1e9); return this; }
   paint(o) {
     this.mute = 1; const ops = this.ops; this.ops = []; try {
@@ -408,9 +481,33 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
 function inPoly(d, q) { let r = false; for (const c of d) { if (!c.z) continue; const P = c.p; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i][1] > q[1]) !== (P[j][1] > q[1]) && q[0] < (P[j][0] - P[i][0]) * (q[1] - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) r = !r; } return r; }
 
 /* the lines of a sheet on a clear ground, to lie over the paint. ink(p): only the lines of these parts */
+// Keep the mask as sparse horizontal spans. An image copied or patterned
+// from a large canvas can keep another bitmap alive on every repaint.
+function detailStencil(pic, px, only) {
+  const n=Math.ceil(px/96), tiles=new Array(n*n);
+  const c=newCanvas(px,px), z=c.getContext('2d',{willReadFrequently:true});
+  const a=linePixels(z,pic,px,p=>!p.s,false,only,.85).data;
+  free(c);
+  for(let y=0;y<px;y++){
+    let x=0;
+    while(x<px) {
+      if (a[(y*px+x)*4+1]>140) { x++;continue; }
+      const start=x, i=Math.floor(x/96), limit=Math.min(px,(i+1)*96);
+      while(x<limit && a[(y*px+x)*4+1]<=140)x++;
+      const t=Math.floor(y/96)*n+i;
+      (tiles[t] ||= new Path2D()).rect(start,y,x-start,1);
+    }
+  }
+  return {tiles,n,u:px/1000};
+}
+function linePixels(c,pic,px,ink,thin,only,kw) {
+  c.fillStyle='#fff';c.fillRect(0,0,px,px);c.scale(px/1000,px/1000);
+  drawPic(c,pic,'lines',{line:'#000000',ink,thin,only,kw});
+  return c.getImageData(0,0,px,px);
+}
 function lineSheet(pic, px, col, ink, thin, only, kw) {
-  const cv = newCanvas(px, px), c = cv.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#fff'; c.fillRect(0, 0, px, px); c.scale(px / 1000, px / 1000); drawPic(c, pic, 'lines', { line: '#000000', ink, thin, only, kw });
-  const im = c.getImageData(0, 0, px, px), a = im.data, [r, g, b] = rgb(col || DARKLINE);
+  const cv = newCanvas(px, px), c = cv.getContext('2d', { willReadFrequently: true });
+  const im = linePixels(c,pic,px,ink,thin,only,kw), a = im.data, [r, g, b] = rgb(col || DARKLINE);
   for (let i = 0; i < a.length; i += 4) { a[i + 3] = 255 - a[i + 1] < 40 ? 0 : Math.min(255, (255 - a[i + 1]) * 1.15); a[i] = r; a[i + 1] = g; a[i + 2] = b; }
   c.setTransform(1, 0, 0, 1, 0, 0); c.putImageData(im, 0, 0); const out = newCanvas(px, px); out.getContext('2d').drawImage(cv, 0, 0); free(cv); return out;
 }

@@ -9,7 +9,7 @@ const [first, second] = process.env.PHONE === '1' ? [phone, tablet] : [tablet, p
 const g = game(first), { G } = g, D = G.Draw;
 g.step(32);
 const ids = process.argv.length > 2 ? process.argv.slice(2)
-  : Object.keys(G.PICS).filter(id => G.modeOf(id) !== 'paint');
+  : Object.keys(G.PICS);
 const saved = new Map(), failures = [];
 let steps = 0, strokes = 0;
 const finger = (x, y) => ({ x: D.ox + x * D.u, y: D.oy + y * D.u, type: 'touch', alone: true, t: G.T });

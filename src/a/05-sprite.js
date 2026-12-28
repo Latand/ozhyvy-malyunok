@@ -1,7 +1,7 @@
 /* Cutting a drawing out of its sheet so that it can come alive. src: a drawing {o,d} or null for the ready-coloured version. */
 function silhouette(ctx, parts, w) { for (const [d, line] of parts) { trail(ctx, d); if (!line) ctx.fill(); ctx.lineWidth = line ? w * 1.1 : w; ctx.stroke(); } }
 function sprite(id, k, src, only, edge = 1, have) {
-  const pic = PICS[id], mode = modeOf(id), named = {}; pic.parts.forEach(p => { if (p.n) named[p.n] = p; }); const parts = pic.parts.filter(p => p.d && !named[p.on] && (!only || only(p))), bits = pic.parts.filter(p => p.d && named[p.on] && (!only || only(p)));   // bits lie inside their parent and never stick out
+  const pic = PICS[id], mode = modeOf(id, src?.o), named = {}; pic.parts.forEach(p => { if (p.n) named[p.n] = p; }); const parts = pic.parts.filter(p => p.d && !named[p.on] && (!only || only(p))), bits = pic.parts.filter(p => p.d && named[p.on] && (!only || only(p)));   // bits lie inside their parent and never stick out
   const cv = newCanvas(Math.ceil((1000 + PAD * 2) * k), Math.ceil((1000 + PAD * 2) * k)), c = cv.getContext('2d'), unit = q => { q.setTransform(k, 0, 0, k, PAD * k, PAD * k); q.lineCap = q.lineJoin = 'round'; }; unit(c);
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; parts.forEach(p => p.d.forEach(q => q.p.forEach(a => { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); y0 = Math.min(y0, a[1]); y1 = Math.max(y1, a[1]); })));
   const box = { x0, y0, x1, y1 }, res = { cv, k, pic, mode, box, m: src ? 150 : 50, eyes: only ? [] : pic.eyes || [], h: y1 - y0, w: x1 - x0 };
@@ -83,7 +83,7 @@ function putSprite(ctx, s, x, y, h, o = {}) {
   if (s.eyes.length) drawEyes(ctx, s.pic, { x: (o.lx || 0) * Math.sign(o.flip || 1), y: o.ly || 0, blink: o.blink, glow: s.mode === 'dark' }); ctx.restore();
 }
 /* her drawing if there is enough of it to come alive, otherwise null = the ready one. Missing parts are filled in from the ready one */
-function mineOf(id) { const s = Box.shown(id); if (!s) return null; if (ownLesson(s.o) >= 3 || s.d || modeOf(id) === 'paint' || s.o.some(o => o.k >= 2)) return s; const q = new Sheet(id, .1, undefined, s.pt).load(s.o), ok = q.st.some(v => v.done); q.free(); return ok ? s : null; }
+function mineOf(id) { const s = Box.shown(id); if (!s) return null; if (ownLesson(s.o) >= 3 || s.d || modeOf(id, s.o) === 'paint' || s.o.some(o => o.k >= 2)) return s; const q = new Sheet(id, .1, undefined, s.pt).load(s.o), ok = q.st.some(v => v.done); q.free(); return ok ? s : null; }
 /* creatures she has finished, newest first */
 const herOnes = not => Object.keys(Box.s).filter(id => id !== not && PICS[id] && (PICS[id].eyes || []).length && Box.finished(id)).sort((a, b) => Box.s[b].t - Box.s[a].t);
 

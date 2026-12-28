@@ -81,7 +81,7 @@ const drawingTools = {
       const v = sh.ops[j];
       if (v.e) break;
       if (v.s !== o.s || v.g || v.m || !v.p || v.p.length < 4) continue;
-      const at = v.guide ? traceGuide(sh.st[v.s], v.guide, v.a) : (a, b) => [a,b];
+      const at = v.guide ? traceGuide(sh.st[v.s], v.guide, v.a, v.fit) : (a, b) => [a,b];
       for (const i of [0, v.p.length-2]) check(...at(v.p[i], v.p[i+1]), v.w);
     }
     if (end && gap > .5) return [x, y, ...end];
@@ -183,7 +183,7 @@ const drawingTools = {
     if (this.stage === 2) left.push(item('patterns', () => {
       this.menu = 'patterns'; this.qkey = ''; this.stopWarning(); Snd.pop(5);
     }));
-    if (this.stage === 2 && this.mode !== 'paint' && this.sh.ops.length === 1 && this.sh.ops[0].k === 2)
+    if (this.stage === 2 && this.sh.ops.length === 1 && this.sh.ops[0].k === 2)
       left.push(item('lessons', () => { this.menu = true; this.qkey = ''; Snd.pop(5); }));
     right.push(item('x', () => { Snd.pop(0); go(Gallery); }));
     if (ok) right.push(item('sheet', () => this.fresh()));

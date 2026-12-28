@@ -12,7 +12,7 @@ const Draw = {
     if (scr === Draw) { Draw.leave(); scr = null; }
     this.id = id; go(this);
     if (paintNow && this.stage < 2) this.colour();
-    if (traceNow && this.stage === 2 && this.mode !== 'paint') {
+    if (traceNow && this.stage === 2) {
       // A blank template is just a mode switch. Preserve a painted version
       // behind the new sheet, recoverable with Undo.
       if (this.sh.ops.length === 1 && this.sh.ops[0].k === 2) this.undo();
@@ -20,7 +20,7 @@ const Draw = {
     }
   },
   enter() {
-    const id = this.id, r = Box.get(id); this.mode = modeOf(id);
+    const id = this.id, r = Box.get(id); this.mode = modeOf(id, r.o);
     free(this.example); this.example = null; this.menu = false; this.peek = 0; this.lesson = ownLesson(r.o);
     this.bucket = this.dragPaper = false; this.pinch = null; this.changed = false; this.waiting = []; this.cheerAt = 0; this.stage = this.mode === 'paint' || r.o.some(o => o.k) ? 2 : 0; this.lv = []; this.lvAt = 0; this.hinted = 0;     // stage 0: the outline, 1: the small lines, 2: colouring
     this.rec = r; this.past = []; this.next2 = []; this.pan = null; this.sel = null; this.rub = false; this.act = null; this.fin = 0; this.jobs = []; this.late = null; this.unbase(); this.shown = -9; this.touched = T; this.showed = 0; this.t0 = T; this.lastLift = -9; this.cur = 0; this.look = { x: 0, y: .2 }; this.blinkAt = T + 2; this.sh = null; this.hopAt = 0; this.pend = 0; this.lay();
@@ -39,8 +39,12 @@ const Draw = {
     const cw = colW(), g = W < 600 ? 6 : 12; const strip = this.stage === 2 && tall() ? 118 : 0; this.P = { x: cw + g, y: g + toolHeight(), w: W - cw - g * 2, h: H - g * 2 - strip - toolHeight() }; const P = this.P, u = Math.min(P.w, P.h) * .985 / 1000; this.dragPaper = false; this.zoom = 1; this.u = this.baseU = u; this.ox = P.x + P.w / 2 - 500 * u; this.oy = P.y + P.h / 2 - 500 * u;
     const box = { x: (P.x - this.ox) / u, y: (P.y - this.oy) / u, w: P.w / u, h: P.h / u }, ops = now || (this.sh ? this.sh.ops : this.rec.o), was = this.sh && this.sh.st ? this.sh.st.map(s => s.done) : []; this.unbase(); if (this.sh) { this.sh.flush(); this.shelve(); this.sh.free(); } free(this.top); this.rec.pt = Math.max(1 / u, this.rec.pt || 0);
     // Keep enough pixels for fine detail on phones without a zoom-sized bitmap.
-    const resolution = Math.max(u * DPR, Math.min(.9, Math.sqrt(1.8e6 / (box.w * box.h))));
-    this.sh = new Sheet(this.id, resolution, box, this.rec.pt); { const v = Views.of(this.id, ops); if (v && this.sh.fits(v) && !v.soft) this.sh.load(ops, v); else if (Views.cheap(ops)) this.sh.play(ops); else { this.sh.load(ops, v); if (v) this.nx = new Sheet(this.id, resolution, box, this.rec.pt).load(ops); } this.hurry = 0; } if (this.sh.ops.length === ops.length) this.sh.ops = ops.slice(); was.forEach((d, i) => { if (d) this.sh.st[i].done = true; }); this.rec.o = this.sh.ops;
+    if (this.stage === 2) {
+      free(this.way,this.pale,this.bold,this.example);
+      this.way=this.pale=this.bold=this.example=null; this.wayKey='';
+    }
+    const resolution = Math.min(Math.sqrt(3.2e6 / (box.w * box.h)), Math.max(u * DPR, Math.min(.9, Math.sqrt(1.8e6 / (box.w * box.h)))));
+    this.sh = new Sheet(this.id, resolution, box, this.rec.pt, null, this.mode); { const v = Views.of(this.id, ops); if (v && this.sh.fits(v) && !v.soft) this.sh.load(ops, v); else if (Views.cheap(ops)) this.sh.play(ops); else { this.sh.load(ops, v); if (v) this.nx = new Sheet(this.id, resolution, box, this.rec.pt, null, this.mode).load(ops); } this.hurry = 0; } if (this.sh.ops.length === ops.length) this.sh.ops = ops.slice(); was.forEach((d, i) => { if (d) this.sh.st[i].done = true; }); this.rec.o = this.sh.ops;
     this.top = this.mode === 'paint' ? lineSheet(this.sh.pg, Math.round(1000 * this.sh.k)) : null; this.lv = liveOf(this.sh.fx);
     const small = W < 600 || H < 600; this.wid = (this.stage === 2 ? (small ? 32 : 42) : this.mode === 'dark' ? Math.min(34, Math.max(16, 1000 * u * .055)) : Math.min(small ? 14 : 18, 1000 * u * .03)) / u;
     // eight round things and the rubber
@@ -135,9 +139,18 @@ const Draw = {
   /* the drawing to trace, in solid lines: all of it pale, the part to draw now strong, a light runs along it to show the way */
   guides(c, dark, put = (im, x, y, w, h) => c.drawImage(im, x, y, w, h)) {
     const sh = this.sh, pt = 1 / this.u, pic = PICS[this.id], px = Math.round(1000 * sh.k), eyes = (pic.eyes || []).length, a = this.shown < 0 ? 1 : this.shown ? clamp((T - this.shown) / .7, 0, 1) : 0; 
+    if (this.fin) {
+      if (this.way || this.pale) { free(this.way,this.pale); this.way=this.pale=null; this.wayKey=''; }
+      c.globalAlpha = .8 + .2 * Math.sin(this.clock * 4);
+      if (!this.bold || this.bold.width !== px) {
+        free(this.bold); this.bold = lineSheet(pic, px, dark ? '#ffffff' : '#8f7fe0', p=>!p.s, false, null, .6);
+      }
+      put(this.bold,0,0,1000,1000); c.globalAlpha=1; return;
+    }
+    if (this.bold) { free(this.bold); this.bold=null; }
     if (!this.pale || this.pale.width !== px) { free(this.pale); this.pale = lineSheet(pic, px, dark ? PALEN : PALE, p => !p.s, false, null, .55); }   // nose, mouth, fur: what is not traced
     c.lineCap = c.lineJoin = 'round'; const line0 = (c, r) => { const n = Math.max(2, Math.floor(r.p.length * (a || 1))); c.beginPath(); for (let i = 0; i < n; i++) i ? c.lineTo(r.p[i][0], r.p[i][1]) : c.moveTo(r.p[i][0], r.p[i][1]); c.stroke(); };
-    if (this.fin) { c.globalAlpha = .8 + .2 * Math.sin(this.clock * 4); if (!this.bold || this.bold.width !== px) { free(this.bold); this.bold = lineSheet(pic, px, dark ? '#ffffff' : '#8f7fe0', p => !p.s, false, null, .6); } put(this.bold, 0, 0, 1000, 1000); c.globalAlpha = 1; return; } c.globalAlpha = 1; const pale = () => { c.globalAlpha = .55 * a; put(this.pale, 0, 0, 1000, 1000); c.globalAlpha = 1; };
+    c.globalAlpha = 1; const pale = () => { c.globalAlpha = .55 * a; put(this.pale, 0, 0, 1000, 1000); c.globalAlpha = 1; };
     const walk = c => sh.st.forEach((s, i) => { if (s.done) return; const on = a && i === this.cur;
       if (this.lesson) {
         const accent = on ? (dark ? '#fff' : '#7252d1') : dark ? '#aaa4d6' : '#b2a5d3';
@@ -244,7 +257,7 @@ const Draw = {
   /* the base for these strokes: the one that is there, taken back by its marks if it is ahead, or a new one */
   base(at) {
     const b = this.bk, M = b && b.g.marks; if (b) while (!this.fitsBase(at)) { const m = M && M[M.length - 1]; if (!m || !b.g.rewind(m.at, true)) { this.unbase(); break; } b.n = m.at; }
-    if (this.bk) { this.bk.to = at; return; } const s = this.sh, st = at.map((o, i) => this.starts(o) ? i : -1).filter(i => i >= 0), g = new Sheet(this.id, s.k, s.box, s.pt); g.room = 6e6; this.bk = { g, to: at, n: 0, from: st[Math.max(0, st.length - 26)] || 0 };
+    if (this.bk) { this.bk.to = at; return; } const s = this.sh, st = at.map((o, i) => this.starts(o) ? i : -1).filter(i => i >= 0), g = new Sheet(this.id, s.k, s.box, s.pt, null, this.mode); g.room = 6e6; this.bk = { g, to: at, n: 0, from: st[Math.max(0, st.length - 26)] || 0 };
   },
   /* does a step begin with this stroke? */
   starts(o) { return !!(o.p && !o.g && !o.l || o.k || o.bkg || o.skip === 1); },
@@ -350,7 +363,10 @@ const Draw = {
       if (this.fin || ((b < 0 || m > 14 / this.u) && this.sh.nearSmall(x, y, (b < 0 ? 20 : 9) / this.u))) { o.m = 1; o.w = Math.round((this.fin ? 46 : 38) / this.u); } else if (b >= 0) { this.cur = b; o.s = b; o.guide = this.u; }
     }
     if (!col && this.lesson) o.learn = this.lesson;
-    if (o.guide) o.a = traceSupport(this.sh, o, x, y);
+    if (o.guide) {
+      o.fit = 1; o.a = traceSupport(this.sh, o, x, y);
+      if (p.type === 'pen') o.w = Math.max(4, Math.round(o.w*.72));
+    }
     p.ink = this.sh.begin(o); this.sh.fresh = 0; this.sh.add(p.ink, x, y); p.ux = x; p.uy = y; this.changed = true; if (this.mode === 'dark' && !this.rub) Snd.star(this.n = (this.n || 0) + 1);
   },
   move(p, pts) {
@@ -371,7 +387,13 @@ const Draw = {
     }
     if (!p.ink) return; this.touched = p.mv = T;
     for (const q of pts || [p]) { const [x, y] = this.U(q), d = Math.hypot(x - p.ux, y - p.uy); if (d * this.u < 1.6 || d < Math.min(5, p.ink.w * .07)) continue; p.len += d * this.u;
-      this.sh.add(p.ink, x, y); if (p.ink.m && Math.random() < .3) Fx.burst(q.x, q.y, 1, this.mode === 'dark' ? ['#ffffff', GLOW[p.ink.b]] : [CO(p.ink.c), '#ffd93b'], 60); p.ux = x; p.uy = y; }
+      this.sh.add(p.ink, x, y);
+      if (p.ink.m && T-(p.lastSpark ?? -1)>.055) {
+        p.lastSpark=T;
+        Fx.burst(q.x,q.y,1,this.mode==='dark' ? ['#ffffff',GLOW[p.ink.b]] : [CO(p.ink.c),'#ffd93b'],60);
+      }
+      p.ux=x; p.uy=y;
+    }
     if (p.ink.e) Snd.rub(); else if (this.sh.fresh > 11) { this.sh.fresh = 0; Snd.tick(this.n = (this.n || 0) + 1); } else if ((this.mode === 'dark' || p.ink.t === 4 || p.ink.t === 6) && p.len > (p.sl || 0) + 60) { p.sl = p.len; Snd.star(this.n = (this.n || 0) + 1); }
     if (this.st() && !this.fin) { const s = this.st()[this.cur]; if (s && !s.done && this.sh.share(s) > .985) this.settle(); }
   },
