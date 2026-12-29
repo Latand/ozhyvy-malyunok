@@ -45,11 +45,12 @@ All 102 pictures across 13 sections offer the same three choices. Tap the joysti
 - The **pencil** starts tracing. A stylus draws a finer line. Nudges towards the highlighted line fade with accuracy and increase gently on retries. Progress uses the original finger path.
 - Tap the **three connected dots** at the top to choose a solid outline, dashes, dots, copying, drawing from memory or immediate colouring. You can also switch back from a blank colouring sheet on any picture.
 - In **copy** mode, tap the sample to enlarge it and switch corners. In **memory** mode, the sample disappears after four seconds. The **eye** shows or hides it again. Both modes support filling the outlines you drew and playing as your own character.
-- The **skip arrows** complete one outline. The **brush** completes the remaining outlines and keeps your strokes. Choose it directly from the gallery to start colouring immediately.
+- The **skip arrows** complete one outline. The **brush** completes the remaining main outlines. Once you start drawing details by hand, your own lines define the colouring page. Pick the brush in the gallery to start with a complete template.
 - The **bucket** fills or recolours an enclosed region. Tiny gaps seal automatically. Tapping the open background leaves it unchanged.
 - If the bucket finds a gap, pulsing dots show where to connect the ends. A temporary tint shows where paint could escape through larger gaps. Before applying any paint, tap the **pencil** beside the gap to repair the outline, then tap the brush again.
-- Hold a fingertip still with the fine brush or bucket to bring up a **magnified view** with a crosshair. The medium brush narrows automatically for small details.
-- The **smallest brush size** lets you paint precise details without auto-filling the remaining area.
+- A **magnified view** with an open crosshair appears on contact with a finger, stylus or mouse. It works with the pencil, brushes, eraser and bucket. When there is space it stays above the picture, and it hides while you pan or zoom.
+- After tracing the main outlines, draw **fine details** such as whiskers and leaves using the lavender guides. Draw your own shapes or pause to see a hand follow the next curve.
+- The **three dots** at bottom left set the pencil size for details and the brush size for colouring separately. All three brushes narrow on tiny areas and leave room for more strokes. Use the bucket for a one-tap fill.
 - The **magnifier** cycles through 2×, 4× and the original scale. Use the **hand** to pan. Two-finger gestures and the mouse wheel work too.
 
 ### Patterns and outlines

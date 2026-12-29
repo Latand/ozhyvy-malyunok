@@ -6,7 +6,7 @@ const Draw = {
   ...spillTools,
   ...lessonTools,
   ...drawingTools,
-  size: 1, clock: 0, cust: '#19b5a5', last: [], pan: null,
+  size: 1, detailSize: 1, clock: 0, cust: '#19b5a5', last: [], pan: null,
   br: 0, pat: 0, stage: 0, bs: [],
   open(id, paintNow = false, traceNow = false) {
     if (scr === Draw) { Draw.leave(); scr = null; }
@@ -36,6 +36,7 @@ const Draw = {
   settled() { if (this.nx) { this.nx.free(); this.nx = null; this.sh.soft = true; } },
   keep() { if (!this.sh) return; const r = this.rec; if (r.o === this.sh.ops && !this.changed) return; r.o = this.sh.ops; this.changed = false; if (!r.o.length && !r.q && !r.t) return; Box.save(this.id); },
   lay(now) {                                       // now: other strokes than those on the sheet
+    this.spot = null;
     const cw = colW(), g = W < 600 ? 6 : 12; const strip = this.stage === 2 && tall() ? 118 : 0; this.P = { x: cw + g, y: g + toolHeight(), w: W - cw - g * 2, h: H - g * 2 - strip - toolHeight() }; const P = this.P, u = Math.min(P.w, P.h) * .985 / 1000; this.dragPaper = false; this.zoom = 1; this.u = this.baseU = u; this.ox = P.x + P.w / 2 - 500 * u; this.oy = P.y + P.h / 2 - 500 * u;
     const box = { x: (P.x - this.ox) / u, y: (P.y - this.oy) / u, w: P.w / u, h: P.h / u }, ops = now || (this.sh ? this.sh.ops : this.rec.o), was = this.sh && this.sh.st ? this.sh.st.map(s => s.done) : []; this.unbase(); if (this.sh) { this.sh.flush(); this.shelve(); this.sh.free(); } free(this.top); this.rec.pt = Math.max(1 / u, this.rec.pt || 0);
     // Keep enough pixels for fine detail on phones without a zoom-sized bitmap.
@@ -99,11 +100,28 @@ const Draw = {
     }
   },
   /* paint, small effects, ink and lines, in picture units; s = only this part of it. A layer made for this screen is copied pixel by pixel */
-  sheet(c, m, dark, s) {
-    const sh = this.sh, B = sh.box, k = sh.k, put = (im, x, y, w, h) => { const z = this.u * DPR; if (!this.hops && Math.abs(im.width - w * z) < 1.01 && Math.abs(im.height - h * z) < 1.01) { const X = Math.round((this.ox + (x + w / 2) * this.u) * DPR - im.width / 2), Y = Math.round((this.oy + (y + h / 2) * this.u) * DPR - im.height / 2), q = s ? [(this.ox + s[0] * this.u) * DPR - X, (this.oy + s[1] * this.u) * DPR - Y, (this.ox + s[2] * this.u) * DPR - X, (this.oy + s[3] * this.u) * DPR - Y] : [0, 0, 1e9, 1e9], a = Math.max(0, Math.floor(q[0])), b = Math.max(0, Math.floor(q[1])); lay1(c, im, X + a, Y + b, a, b, Math.min(im.width, Math.ceil(q[2])) - a, Math.min(im.height, Math.ceil(q[3])) - b); return; } if (!s) { c.drawImage(im, x, y, w, h); return; } const f = im.width / w, a = Math.max(0, Math.floor((s[0] - x) * f)), b = Math.max(0, Math.floor((s[1] - y) * f)), e = Math.min(im.width, Math.ceil((s[2] - x) * f)), d = Math.min(im.height, Math.ceil((s[3] - y) * f)); if (e > a && d > b) c.drawImage(im, a, b, e - a, d - b, x + a / f, y + b / f, (e - a) / f, (d - b) / f); };
+  sheet(c, m, dark, s, lens = false) {
+    const sh = this.sh, B = sh.box, k = sh.k, put = (im, x, y, w, h) => { const z = this.u * DPR; if (!lens && !this.hops && Math.abs(im.width - w * z) < 1.01 && Math.abs(im.height - h * z) < 1.01) { const X = Math.round((this.ox + (x + w / 2) * this.u) * DPR - im.width / 2), Y = Math.round((this.oy + (y + h / 2) * this.u) * DPR - im.height / 2), q = s ? [(this.ox + s[0] * this.u) * DPR - X, (this.oy + s[1] * this.u) * DPR - Y, (this.ox + s[2] * this.u) * DPR - X, (this.oy + s[3] * this.u) * DPR - Y] : [0, 0, 1e9, 1e9], a = Math.max(0, Math.floor(q[0])), b = Math.max(0, Math.floor(q[1])); lay1(c, im, X + a, Y + b, a, b, Math.min(im.width, Math.ceil(q[2])) - a, Math.min(im.height, Math.ceil(q[3])) - b); return; } if (!s) { c.drawImage(im, x, y, w, h); return; } const f = im.width / w, a = Math.max(0, Math.floor((s[0] - x) * f)), b = Math.max(0, Math.floor((s[1] - y) * f)), e = Math.min(im.width, Math.ceil((s[2] - x) * f)), d = Math.min(im.height, Math.ceil((s[3] - y) * f)); if (e > a && d > b) c.drawImage(im, a, b, e - a, d - b, x + a / f, y + b / f, (e - a) / f, (d - b) / f); };
     if (sh.pc) put(sh.pc, B.x, B.y, B.w, B.h); if (this.stage < 2 && !this.personal()) this.guides(c, dark, put);
     if (this.stage === 2 && T > this.lvAt && !this.busy) { this.lvAt = T + .35; this.lv = liveOf(sh.fx); } if (m !== 'paint') drawLive(c, this.lv, this.clock);
-    put(sh.ink, B.x, B.y, B.w, B.h); if (m === 'paint') drawLive(c, this.lv, this.clock); if (this.top) put(this.top, 0, 0, 1000, 1000);
+    put(sh.ink, B.x, B.y, B.w, B.h);
+    // Quadratic smoothing commits ink only up to the last midpoint. Preview
+    // the remaining half in both views until the next sample or lift.
+    const tip = this.act?.ink;
+    if (tip && tip.r === undefined && !tip.e && (tip.b === undefined || isLineBrush(tip.b))) {
+      const p = tip._path || tip.p, n = p.length;
+      if (n >= 4) {
+        c.save(); c.lineCap = 'round'; c.lineWidth = tip.w;
+        c.beginPath(); c.moveTo((p[n-4]+p[n-2])/2, (p[n-3]+p[n-1])/2); c.lineTo(p[n-2],p[n-1]);
+        if (tip.b === undefined) { c.strokeStyle = CO(tip.c); c.stroke(); }
+        else {
+          c.strokeStyle = tip.b === 7 ? 'hsl(' + (tip._l*.5%360) + ' 100% 65%)' : GLOW[tip.b];
+          c.lineWidth = tip.w*.8; c.stroke(); c.lineWidth = tip.w*.2; c.strokeStyle='#ffffffc0'; c.stroke();
+        }
+        c.restore();
+      }
+    }
+    if (m === 'paint') drawLive(c, this.lv, this.clock); if (this.top) put(this.top, 0, 0, 1000, 1000);
   },
   /* where the colours and brushes lie, and where the buttons lie on the paper */
   sides() { return [[0, 0, colW() + 10, H], ...(this.bs.length && tall() ? [[0, H - 126, W, H]] : [])]; },
@@ -115,7 +133,7 @@ const Draw = {
   quick(c, dark, pic, dt) {
     const a = this.act, sh = this.sh, P = this.P, joy = this.fin || this.cheerAt, busy = this.busy = !!a || !!sh.todo || !!this.nx || T - this.touched < 1.2;
     const key = [busy, this.menu, this.pat, this.lesson, T<this.peek, !!sh.todo, !!this.late, this.stage, this.bucket, this.dragPaper, this.zoom, this.ox, this.oy, this.cur, this.fin, this.cheerAt, W, H, DPR, this.sel === null, !!this.pan, sh.st ? sh.st.filter(v => v.done).length : 0].join(), same = key === this.qkey && sh === this.qsh; this.qkey = key; this.qsh = sh;
-    const pal = [this.sel, this.rub, this.br, this.pat, this.cust, this.last.join(), this.pslot, this.pbr].join(), but = [this.personal() && sh.ops.length,sh.ops.length > 0, this.next2.length > 0, this.size, this.seen(), pressed, this.fin ? T > this.fin + .9 : this.stage === 2 && this.painted()].join(), pal0 = this.qpal, but0 = this.qbut; this.qpal = pal; this.qbut = but;
+    const pal = [this.sel, this.rub, this.br, this.pat, this.cust, this.last.join(), this.pslot, this.pbr].join(), but = [this.personal() && sh.ops.length,sh.ops.length > 0, this.next2.length > 0, this.size, this.detailSize, this.seen(), pressed, this.fin ? T > this.fin + .9 : this.stage === 2 && this.painted()].join(), pal0 = this.qpal, but0 = this.qbut; this.qpal = pal; this.qbut = but;
     if (this.menu || this.spill || T<this.peek || !busy || !same || still || sh.todo || this.late || this.pan || (this.sel === null && !this.rub) || (joy && T - joy < 2) || T - this.t0 < 1.3 || (this.shown > 0 && T - this.shown < 1)) { sh.dirt = null; this.qfx = null; this.qrub = null; this.eyeN = 0; this.eyed = null; return false; }
     this.goal = null; const u = this.u, R = [], add = (x, y, X, Y) => { x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); X = Math.min(W, Math.ceil(X)); Y = Math.min(H, Math.ceil(Y)); if (X > x && Y > y) R.push([x, y, X, Y]); };
     if (sh.dirt) { const d = sh.dirt, k = 1 / sh.k * u; add(Math.max(P.x, this.ox + sh.box.x*u + d[0]*k - 3), Math.max(P.y, this.oy + sh.box.y*u + d[1]*k - 3), Math.min(P.x + P.w, this.ox + sh.box.x*u + d[2]*k + 3), Math.min(P.y + P.h, this.oy + sh.box.y*u + d[3]*k + 3)); sh.dirt = null; }
@@ -142,7 +160,7 @@ const Draw = {
     const sh = this.sh, pt = 1 / this.u, pic = PICS[this.id], px = Math.round(1000 * sh.k), eyes = (pic.eyes || []).length, a = this.shown < 0 ? 1 : this.shown ? clamp((T - this.shown) / .7, 0, 1) : 0; 
     if (this.fin) {
       if (this.way || this.pale) { free(this.way,this.pale); this.way=this.pale=null; this.wayKey=''; }
-      c.globalAlpha = .8 + .2 * Math.sin(this.clock * 4);
+      c.globalAlpha = this.busy ? .52 : .63 + .09 * Math.sin(this.clock * 4);
       if (!this.bold || this.bold.width !== px) {
         free(this.bold); this.bold = lineSheet(pic, px, dark ? '#ffffff' : '#8f7fe0', p=>!p.s, false, null, .6);
       }
@@ -208,7 +226,7 @@ const Draw = {
     c.strokeStyle = 'rgba(255,255,255,.34)'; c.lineWidth = r * .09; c.beginPath(); for (let a = 0; a < 9; a += .25) { const q = r * (.2 + a * .062), x = Math.cos(a + i * 1.3) * q, y = Math.sin(a + i * 1.3) * q; a ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
   },
   /* are there small lines still to go over? */
-  small() { const g = this.sh; return !!g.dn && !g.pg && g.dg < g.dn * .93; },
+  small() { const g = this.sh; return !!g.dn && !g.pg && g.dg < g.dn * .85; },
   /* the chosen colour for rings and dots on white */
   seen() { const c = CO(this.hue()), [a, b, d] = rgb(c); return a * .3 + b * .59 + d * .11 > 205 ? mix(c, '#4a3a63', .38) : c; },
   hue() { return this.sel === null ? 6 : this.sel === 9 ? this.cust : this.sel; },
@@ -220,14 +238,16 @@ const Draw = {
     let path = null; if (this.stage === 0) { const g = this.sh.st[this.cur] && this.sh.gaps(this.sh.st[this.cur]).sort((a, b) => b.n - a.n)[0]; if (g) path = g.r.p.slice(g.a, g.b); }
     else if (this.stage === 1) {
       if (idle > (this.small() ? 9 : 2.5) && this.btns.length > 1) { const b = this.btns[this.btns.length - 1], t = idle % 1.6; if (T < this.fin + 2) return; thing(c, 'hand', b.x + 14, b.y + s * .5 - (t < .3 ? t * 30 : 0), s, -.2); return; }
-      const dc = this.sh.dc; if (!this.small()) return; if (!this.spot || !this.spot.length || dc[this.spot[0][2]] !== 1) { const f = dc.indexOf(1); this.spot = []; if (f >= 0) { const fx = f % GN, fy = Math.floor(f / GN); for (let y = fy; y < Math.min(GN, fy + 14); y++) for (let x = Math.max(0, fx - 14); x < Math.min(GN, fx + 14); x++) if (dc[y * GN + x] === 1) this.spot.push([x * 4 + 2, y * 4 + 2, y * GN + x]); } } path = this.spot;
+      if (!this.small() || idle < 2.2) return;
+      if (!this.spot) this.spot = detailHint(this.sh);
+      path = this.spot;
     }
     else if (!this.painted()) { const b = this.big(); if (b) { path = []; if (this.bucket) path.push(b); else for (let i = 0; i < 40; i++) path.push([b[0] + Math.sin(i * .5) * b[2] * .3, b[1] + (i / 40 - .5) * b[2] * .5]); } }
     if (!path || !path.length) return; if (idle > 2.2) this.goal = path[Math.floor(path.length / 3)];
-    if (idle > 4.5 && this.showed < 3) { if (!this.h0) this.h0 = T; const t = (T - this.h0) / 1.9; if (t > 1.25) { this.h0 = 0; this.showed++; this.touched = T - 1.5; return; } const q = path[Math.min(path.length - 1, Math.floor(ease(t * .8) * path.length))]; thing(c, 'hand', this.ox + q[0] * this.u + s * .07, this.oy + q[1] * this.u + s * .44, s, 0, clamp((1.25 - t) * 5, 0, 1)); } else this.h0 = 0;
+    if (idle > 4.5 && this.showed < 3) { if (!this.h0) this.h0 = T; const t = (T - this.h0) / 1.9; if (t > 1.25) { this.h0 = 0; this.showed++; this.touched = T - 1.5; return; } const u = clamp(t * .94, 0, 1), progress = this.stage === 1 ? u*u*(3-2*u) : ease(t * .8); const q = path[Math.min(path.length - 1, Math.floor(progress * path.length))]; thing(c, 'hand', this.ox + q[0] * this.u + s * .07, this.oy + q[1] * this.u + s * .44, s, 0, clamp((1.25 - t) * 5, 0, 1)); } else this.h0 = 0;
   },
   big() { const P = this.sh.pg; if (!P || !areaParts(P)) return null; const g = regions(P); let b = 0; for (let r = 1; r <= g.n; r++) if (r !== g.bg && (!b || P._at[r][2] > P._at[b][2])) b = r; return P._at[b]; },
-  wid2() { return (this.stage === 2 ? [10, 40, 72][this.size] : W < 600 ? 34 : 42) / this.u; },
+  wid2() { return (this.stage === 2 ? [10, 40, 72][this.size] : this.stage === 1 ? [6, 12, 22][this.detailSize] : W < 600 ? 34 : 42) / this.u; },
   /* --- finger --- */
   pick(i) {
     this.dragPaper = false; if (i === 8) this.bucket = false;
@@ -236,8 +256,8 @@ const Draw = {
     if (i === 8) { this.rub = true; if (this.sel === null) this.sel = 4; } else { this.rub = false; this.sel = i; this.colAt = T; } if (!this.shown) this.shown = -9; Snd.pop(i);
   },
   choose(col) { this.pan = null; if (!col) return; this.dragPaper = false; this.cust = col; this.sel = 9; this.rub = false; if (!this.shown) this.shown = -9; this.last = [col, ...this.last.filter(v => v !== col)].slice(0, 5); this.colAt = T; Snd.pop(6); this.prefs(); },
-  prefs() { if (Box.off) return; try { localStorage.setItem('ozhyvy-pref', JSON.stringify({ last: this.last, cust: this.cust, size: this.size, br: this.br, pat: this.pat })); } catch (e) { /* only a convenience */ } },
-  recall() { try { const v = JSON.parse(localStorage.getItem('ozhyvy-pref') || '{}'), ok = q => typeof q === 'string' && /^#[0-9a-f]{6}$/.test(q); this.last = (Array.isArray(v.last) ? v.last : []).filter(ok).slice(0, 5); if (ok(v.cust)) this.cust = v.cust; if ([0, 1, 2].includes(v.size)) this.size = v.size; if (v.br >= 0 && v.br < 14) this.br = Math.floor(v.br); if (Number.isInteger(v.pat) && v.pat >= 0 && v.pat <= PATTERNS.length) this.pat = v.pat; } catch (e) { /* the usual colours */ } },
+  prefs() { if (Box.off) return; try { localStorage.setItem('ozhyvy-pref', JSON.stringify({ last: this.last, cust: this.cust, size: this.size, detailSize: this.detailSize, br: this.br, pat: this.pat })); } catch (e) { /* only a convenience */ } },
+  recall() { try { const v = JSON.parse(localStorage.getItem('ozhyvy-pref') || '{}'), ok = q => typeof q === 'string' && /^#[0-9a-f]{6}$/.test(q); this.last = (Array.isArray(v.last) ? v.last : []).filter(ok).slice(0, 5); if (ok(v.cust)) this.cust = v.cust; if ([0, 1, 2].includes(v.size)) this.size = v.size; if ([0, 1, 2].includes(v.detailSize)) this.detailSize = v.detailSize; if (v.br >= 0 && v.br < 14) this.br = Math.floor(v.br); if (Number.isInteger(v.pat) && v.pat >= 0 && v.pat <= PATTERNS.length) this.pat = v.pat; } catch (e) { /* the usual colours */ } },
   /* --- back and forward: every action is remembered as the list of strokes before it --- */
   list() { const a = this.sh.ops.slice(); if (this.sh.st) a.done = this.sh.st.map(v => v.done); return a; },
   step() {                                         // called before something changes
@@ -361,14 +381,28 @@ const Draw = {
     }
     else if (!this.personal() && !p.mending) {
       // Where lines touch, favour the lit one by at most eight drawing units.
-      let b = -1, m = 1e9; if (!this.fin) this.sh.st.forEach((s, i) => { if (!s.done) for (const r of s.runs) for (const q of r.p) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < s.tol * 1.2 && d + (i === this.cur ? 0 : 8) < m + (b === this.cur ? 0 : 8)) { m = d; b = i; } } });
-      if (this.fin || ((b < 0 || m > 14 / this.u) && this.sh.nearSmall(x, y, (b < 0 ? 20 : 9) / this.u))) { o.m = 1; o.w = Math.round((this.fin ? 46 : 38) / this.u); } else if (b >= 0) { this.cur = b; o.s = b; o.guide = this.u; }
+      let b = -1, m = 1e9, run; if (!this.fin) this.sh.st.forEach((s, i) => { if (!s.done) for (const r of s.runs) for (const q of r.p) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < s.tol * 1.2 && d + (i === this.cur ? 0 : 8) < m + (b === this.cur ? 0 : 8)) { m = d; b = i; run = r; } } });
+      if (this.fin || ((b < 0 || m > 14 / this.u) && this.sh.nearSmall(x, y, (b < 0 ? 20 : 9) / this.u))) {
+        // The guide is just paper. Keep every actual turn of the pencil.
+        o.fine = 1;
+        const width = clamp(12 / Math.sqrt(this.zoom), 2.8 / this.u, 5.3 / this.u);
+        o.w = Math.max(2, Math.round(width * [.58, 1, 1.62][this.detailSize] * (p.type === 'pen' ? .78 : 1)));
+      } else if (b >= 0) {
+        this.cur = b; o.s = b; o.guide = this.u;
+        // A short main contour (horn, ball, etc.) needs its own gesture.
+        // A phone-sized hit radius would count one tap as most of the curve.
+        if (run.p.length <= 26) {
+          o.nib = 20;
+          o.w = Math.min(o.w, Math.round(clamp(13 / Math.sqrt(this.zoom), 2.8 / this.u, 6 / this.u)));
+        }
+      }
     }
     if (!col && this.lesson) o.learn = this.lesson;
     if (o.guide) {
       o.fit = 1; o.a = traceSupport(this.sh, o, x, y);
       if (p.type === 'pen') o.w = Math.max(4, Math.round(o.w*.72));
     }
+    p.precise = !!o.fine || !!o.nib || (col && o.w * this.u < 8) || (this.stage === 1 && !!o.e);
     p.ink = this.sh.begin(o); this.sh.fresh = 0; this.sh.add(p.ink, x, y); p.ux = x; p.uy = y; this.changed = true; if (this.mode === 'dark' && !this.rub) Snd.star(this.n = (this.n || 0) + 1);
   },
   move(p, pts) {
@@ -378,7 +412,7 @@ const Draw = {
       return;
     }
     if (p.anchor) { this.view(this.zoom, p.x, p.y, ...p.anchor); return; }
-    if (p.pour) { if (T-p.t > .24) p.aim = true; return; }
+    if (p.pour) { p.aim = true; return; }
     if (p.editor) { this.adjust(p); return; }
     if (p.openWheel || this.pan) return;
     if (p.pal && p.x > colW() + 14 && this.onPaper(p) && !this.act) { p.pal = 0; this.start(p); return; }
@@ -388,12 +422,8 @@ const Draw = {
       this.start(p); return;
     }
     if (!p.ink) return; this.touched = p.mv = T;
-    for (const q of pts || [p]) { const [x, y] = this.U(q), d = Math.hypot(x - p.ux, y - p.uy); if (d * this.u < 1.6 || d < Math.min(5, p.ink.w * .07)) continue; p.len += d * this.u;
+    for (const q of pts || [p]) { const [x, y] = this.U(q), d = Math.hypot(x - p.ux, y - p.uy); if (p.precise ? d * this.u < .48 || d < .5 : d * this.u < 1.6 || d < Math.min(5, p.ink.w * .07)) continue; p.len += d * this.u;
       this.sh.add(p.ink, x, y);
-      if (p.ink.m && T-(p.lastSpark ?? -1)>.055) {
-        p.lastSpark=T;
-        Fx.burst(q.x,q.y,1,this.mode==='dark' ? ['#ffffff',GLOW[p.ink.b]] : [CO(p.ink.c),'#ffd93b'],60);
-      }
       p.ux=x; p.uy=y;
     }
     if (p.ink.e) Snd.rub(); else if (this.sh.fresh > 11) { this.sh.fresh = 0; Snd.tick(this.n = (this.n || 0) + 1); } else if ((this.mode === 'dark' || p.ink.t === 4 || p.ink.t === 6) && p.len > (p.sl || 0) + 60) { p.sl = p.len; Snd.star(this.n = (this.n || 0) + 1); }
@@ -401,6 +431,7 @@ const Draw = {
   },
   lift(p) {
     if (!p.ink) return; const o = p.ink; p.ink = null; this.act = null;
+    if (o.fine || o.e) { this.spot = null; this.h0 = 0; }
     const cap = this.joinTip(o);
     this.sh.finish(o);
     if (cap) {
@@ -413,7 +444,7 @@ const Draw = {
     if (this.st()) {
       this.st().forEach(s => { if (s.done && (this.sh.share(s) < .6 || (o.e && this.fin && !this.sh.ready(s)))) s.done = false; });
       if (this.fin && !this.st().every(s => s.done)) { this.fin = 0; this.stage = 0; this.rec.d = 0; this.next(); }
-      if (this.stage === 1 && o.m && !this.small() && !this.hinted) { this.hinted = 1; Snd.win(); const P = this.P; for (let i = 0; i < 4; i++) Fx.burst(P.x + P.w * (.2 + i * .2), P.y + P.h * .35, 12, null, 260); }
+      if (this.stage === 1 && o.fine && this.sh.dn && !this.small() && !this.hinted) { this.hinted = 1; Snd.win(); const P = this.P; for (let i = 0; i < 4; i++) Fx.burst(P.x + P.w * (.2 + i * .2), P.y + P.h * .35, 12, null, 260); }
       if (!this.fin) this.pend = T + .4;
     }
     this.keep();
@@ -424,11 +455,18 @@ const Draw = {
         Math.hypot(p.x-p.x0,p.y-p.y0)<17) {
       this.openColours(!p.tune); return;
     }
-    if (this.act === p) { if (p.ink && p.len > 6) { const [x, y] = this.U(p); if (Math.hypot(x - p.ux, y - p.uy) * this.u > 1) this.sh.add(p.ink, x, y); } this.lift(p); } },
+    if (this.act === p) { if (p.ink && (p.precise || p.len > 6)) { const [x, y] = this.U(p); if (Math.hypot(x - p.ux, y - p.uy) * this.u > (p.precise ? .24 : 1)) this.sh.add(p.ink, x, y); } this.lift(p); } },
   cancel(p) { if (p.gesture) { this.stopPinch(); return; } if (p.waiting) { p.waiting.lifted = true; return; } this.pslot = this.pbr = -1; if (p.editor) { this.colourUp(p,true); return; } if (this.act === p) this.lift(p); },
   /* colouring: when nearly all of an area is painted, the last bits close by themselves; airy brushes keep their gaps */
   close(o) {
-    const r = o.r, g = this.sh, bg = regions(g.pg).bg, side = Math.sqrt(g.all[r]) * 4 * this.u, k = o.t || 0; if (r === bg || g.got[r] >= g.all[r]) return; if (g.got[r] < g.all[r] * (side < 60 ? .3 : .88)) return;
+    const r = o.r, g = this.sh, k = o.t || 0;
+    if (r === regions(g.pg).bg) return;
+    // A tiny patch must remain a manual task even after pinch-zoom.
+    if (Math.sqrt(g.all[r]) * 4 <= Math.max(90, 60 / this.baseU) || g.got[r] >= g.all[r]) {
+      if (!this.cheerAt && this.allPainted()) this.reward(0, 0, o.c);
+      return;
+    }
+    if (g.got[r] < g.all[r] * .88) return;
     const at = [o.p[o.p.length - 2], o.p[o.p.length - 1]], t0 = T, c = o.c;
     if (k === 5 || k === 7 || k === 9) g.setArea(r, 1, k * 8 + closest(c) + 1);
     else { g.setArea(r, 1, k * 8 + closest(c) + 1); g.ops.push({ f:r, c, ...(o.pat ? { pat:o.pat } : k ? { t:k } : {}) }); let done = false; this.jobs.push(all => { if (this.sh !== g) return true; if (done) return true; const t = all ? 1 : (T - t0) / .32; if (t >= 1) { g.fillArea(r, c, null, k, false, o.pat); done = true; } else g.fillArea(r, c, [at[0], at[1], 30 + t * 700], k, false, o.pat); return done; }); }
@@ -446,7 +484,7 @@ const Draw = {
     if (all) { if (quick) { this.rec.d = 1; this.rec.q = null; this.changed = true; } else { const j = now => { if (now || this.jobs.length > 1 || this.act) return false; if (this.st() && !this.fin && this.st().every(s => s.done)) this.end(); return true; }; j.end = 1; this.jobs.push(j); } } else if (!quick) Snd.part(); this.keep();
   },
   next() { const s = this.st(); if (s[this.cur] && !s[this.cur].done) { let b = this.cur; if (this.sh.share(s[b]) > .05) return; } const i = s.findIndex(q => !q.done); this.cur = i < 0 ? 0 : i; },
-  end(silent) { this.fin = silent ? T - 5 : T; this.stage = 1; this.spot = null; this.touched = T; this.rec.d = 1; this.rec.q = null; this.changed = true; this.keep(); if (!silent) this.cheer(); },
+  end(silent) { this.fin = silent ? T - 5 : T; this.stage = 1; this.spot = null; this.hinted = this.showed = this.h0 = 0; this.touched = T; this.rec.d = 1; this.rec.q = null; this.changed = true; this.keep(); if (!silent) this.cheer(); },
   cheer() { Snd.win(); setTimeout(() => Snd.laugh(voice(this.id)), 900); const P = this.P; for (let i = 0; i < 5; i++) Fx.burst(P.x + P.w * (.15 + i * .175), P.y + P.h * .3, 14, null, 300); },
   resize() { this.resumeInk(true); this.pinch = null; if (this.act) this.lift(this.act); this.jobs.forEach(j => j(1)); this.jobs = []; this.settle(true); this.lay(); if (this.st()) { this.next(); if (!this.fin && this.st().every(s => s.done)) this.end(); } },
 };

@@ -12,7 +12,7 @@ const Views = {
       if (o.k !== undefined || o.bkg !== undefined || o.skip !== undefined || o.v2 !== undefined || o.guide !== undefined) {
         s(o.k); s(o.s); s(o.bkg); s(o.skip); s(o.v2); s(o.guide === undefined ? undefined : Math.round(o.guide * 10000));
       }
-      n((o.k ? 1 : 0) + (o.e ? 2 : 0) + (o.z ? 4 : 0) + (o.m ? 8 : 0) + (o.l ? 16 : 0)); const p = o.p; if (p) { n(p.length); for (let i = 0; i < p.length; i += p.length > 40 ? 7 : 1) n(p[i]); } } return ops.length + '.' + (h >>> 0).toString(36);
+      n((o.k ? 1 : 0) + (o.e ? 2 : 0) + (o.z ? 4 : 0) + (o.m ? 8 : 0) + (o.l ? 16 : 0) + (o.fine ? 32 : 0) + (o.hand ? 64 : 0) + (o.nib ? 128 : 0)); const p = o.p; if (p) { n(p.length); for (let i = 0; i < p.length; i += p.length > 40 ? 7 : 1) n(p[i]); } } return ops.length + '.' + (h >>> 0).toString(36);
   },
   /* the same for a drawing at rest, counted once: every change of a drawing gives it a new time */
   rest(id, d) { const k = this.known[id], t = Box.get(id).t; if (k && k.o === d.o && k.n === d.o.length && k.t === t) return k; return this.known[id] = { o: d.o, n: d.o.length, t, sig: this.sig(d.o), cheap: this.cheap(d.o) }; },
@@ -22,7 +22,7 @@ const Views = {
     for (const o of ops) {
       n += o.t ? 7 : o.r !== undefined || o.f !== undefined ? 1.2 : .25;
       // A single continuous detail stroke can span thousands of mask samples.
-      if (o.p) n += o.p.length / (o.m ? 24 : o.t ? 64 : 360);
+      if (o.p) n += o.p.length / (o.m || o.fine ? 24 : o.t ? 64 : 360);
     }
     return n;
   },

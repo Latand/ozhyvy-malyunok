@@ -1,7 +1,8 @@
 /* A sheet of paper with ink on it. Strokes are kept as points in picture units, so they can be drawn again at any size.
    A stroke: {c: colour 0..7, or b: brush 0..7 (dark sheet), w: width, p: [x,y,x,y...], e:1 rubber, r: colouring area, g:1 a gap filled by the game}
    Also {f: area, c} = the rest of an area filled, {x: area} = an area wiped clean.
-   m:1 = the finger goes over the small lines of the picture (whiskers, stripes, a scarf) and they appear in its colour;
+   fine:1 = freehand detail, never guided or automatically joined;
+   m:1 = legacy reveal strokes, replayed on the stencil only for older saves;
    {k:1} = the outlines are ready, colouring begins: from here strokes with r (area) and t (brush) lie on a layer of paint under the outlines, z:1 = a rubber for the paint. */
 const GLOW = ['#ffe14d', '#ff6fb5', '#9be8ff', '#c79bff', '#5ff0d0', '#fff2b8', '#7dff6b', '#ff9a4d'];   // star heart flake flower bubble moon neon rainbow
 const SOFT = ['#ff9d9d', '#ffc48f', '#ffe27a', '#9ee1a5', '#95cdff', '#c4a6ff', '#ffafd7', '#e3b284'], GLOWFILL = ['#5a35b8', '#8f2f73', '#2a5f9e', '#5b3aa8', '#1f7a78', '#4a4ab0', '#1f6f5a', '#6a35a8'];
@@ -45,7 +46,7 @@ class Sheet {
   }
   unit(c) { c.setTransform(this.k, 0, 0, this.k, -this.box.x * this.k, -this.box.y * this.k); c.lineCap = c.lineJoin = 'round'; }
   reset() {
-    this.stencil = null; this.partAt = 0; this.qu = this.todo = null; this.forget(); this.touch(0, 0, this.ink.width, this.ink.height);
+    this.stencil = this.fineOp = null; this.partAt = 0; this.qu = this.todo = null; this.forget(); this.touch(0, 0, this.ink.width, this.ink.height);
     this.c.save(); this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.clearRect(0, 0, this.ink.width, this.ink.height); this.c.restore();
     free(this.pc); this.pc = this.grid = this.fx = this.pg = null; this.dn = this.dg = 0;
     if (this.mode === 'paint') this.areas(colourPage(this.pic));
@@ -78,7 +79,7 @@ class Sheet {
     const n = w > 512 || h > 512 ? 'big' : 'tmp', o = this[n]; if (o && o.width >= w && o.height >= h) return o.getContext('2d');
     free(o); return (this[n] = newCanvas(Math.max(w, 512), Math.max(h, 512))).getContext('2d');
   }
-  free() { this.stencil = null; this.partAt = 0; this.qu = this.todo = null; this.forget(); free(this.ink, this.tmp, this.big, this.pc); this.tmp = this.big = this.pc = null; }
+  free() { this.stencil = this.fineOp = null; this.partAt = 0; this.qu = this.todo = null; this.forget(); free(this.ink, this.tmp, this.big, this.pc); this.tmp = this.big = this.pc = null; }
   /* the pieces of a stroke wait here, and all that came since the last frame goes through the mask of its area at once */
   flush() { const q = this.qu; if (!q) return; this.qu = null; if (q.detail) { this.printDetails(q); return; } this.inside(q.o.r, q.b, t => { for (const [i, end] of q.i) brush(t, q.o, i, end); }, q.o.e ? 'destination-out' : null); }
   touch(X, Y, w, h) { for (const n of ['dirt', 'hot']) { const d = this[n]; if (!d) this[n] = [X, Y, X + w, Y + h]; else { d[0] = Math.min(d[0], X); d[1] = Math.min(d[1], Y); d[2] = Math.max(d[2], X + w); d[3] = Math.max(d[3], Y + h); } } }     // what has changed, in points of the sheet
@@ -118,10 +119,9 @@ class Sheet {
   }
   outlines(mark) {
     this.stencil = null;
-    if (mark.k === 4) return;
-    const page = colourPage(this.pic), full = mark.k === 2;
-    const layer = lineSheet(page, Math.round(1000 * this.k), this.mode === 'dark' ? '#ede6ff' : DARKLINE,
-      full ? null : p => !p.s, false, this.only, full ? 1 : .8);
+    const layer = templateLayer(this.pic, mark, Math.round(1000 * this.k),
+      this.mode === 'dark' ? '#ede6ff' : DARKLINE, this.only);
+    if (!layer) return;
     this.c.save(); this.c.globalCompositeOperation = 'destination-over';
     this.c.drawImage(layer, 0, 0, 1000, 1000); this.c.restore(); free(layer);
     this.touch(0, 0, this.ink.width, this.ink.height);
@@ -224,8 +224,8 @@ class Sheet {
     this.seg(o);
   }
   /* draw the newest point of a stroke */
-  seg(o, end) {
-    const p = o._path || o.p, i = p.length / 2 - 1; if (i < 0) return; const c = (o.z && o.r === undefined) || o.l ? this.layer() : this.c;
+  seg(o, end, at) {
+    const p = o._path || o.p, i = at ?? (p.length / 2 - 1); if (i < 0) return; const c = (o.z && o.r === undefined) || o.l ? this.layer() : this.c;
     const X = p[i * 2], Y = p[i * 2 + 1], ax = i ? p[i * 2 - 2] : X, ay = i ? p[i * 2 - 1] : Y, len = Math.hypot(X - ax, Y - ay);
     const m0 = i > 1 ? [(p[i * 2 - 4] + ax) / 2, (p[i * 2 - 3] + ay) / 2] : [ax, ay], m1 = i ? [(ax + X) / 2, (ay + Y) / 2] : [X, Y];
     if (this.dry) { if (end) return; o._l += len; if (o.m) this.reveal(o, ax, ay, X, Y); else this.note(o, ax, ay, X, Y, len); return; }
@@ -273,6 +273,11 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   /* remember what the stroke has covered */
   note(o, ax, ay, X, Y, len) {
     if (this.mute || o.join || o.learn >= 3) return;
+    // Coverage is used by the next hint, never to stamp the guide onto the ink.
+    if (o.fine) {
+      if (this.dn) this.cells(ax, ay, X, Y, Math.max(9, o.w * .5 + 4), 2);
+      return;
+    }
     if (o.r !== undefined || o.z || this.mode === 'paint') {
       if (!this.grid) return;
       // A custom colour needs eight RGB comparisons, just once per colour change.
@@ -308,7 +313,8 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
       if (o.skip && o.s !== s.si) continue;
       // A nearby ear shouldn't complete itself while tracing the mane.
       // Leave pre-guide recordings on their original scoring rule.
-      const tol = o.guide && s.si !== o.s ? Math.min(tight, 18) :
+      const tol = o.nib && s.si === o.s ? Math.min(s.tol, o.nib) :
+        o.guide && s.si !== o.s ? Math.min(tight, 18) :
         (o.g && o.s === undefined) || s.si === close || s.si === o.s ? s.tol : Math.min(s.tol, tight);
       // The eraser touches actual ink, up to the step tolerance plus 8 guide units from its sample.
       const reach = o.e ? o.w / 2 + s.tol + 8 : tol;
@@ -393,10 +399,18 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
     const t = performance.now();
     while (this.todo) {
       const o=this.todo[this.ti];
-      if (o.m && o.p) {
+      if ((o.m || o.fine) && o.p) {
         const end=Math.min(this.partAt+96,o.p.length);
         this.mute=1;
-        try { this.details(o,this.partAt,end); } finally { this.mute=0; }
+        try {
+          if (o.m) this.details(o,this.partAt,end); // legacy reveal
+          else {
+            // Keep stamp spacing, colour phase and curve tangents across frames.
+            if (!this.partAt) this.fineOp = { ...o, _l:o.h || 0, _k:0, _n:0 };
+            for (let j=this.partAt;j<end;j+=2) this.seg(this.fineOp,false,j/2);
+            if (end===o.p.length) { this.finish(this.fineOp); this.fineOp=null; }
+          }
+        } finally { this.mute=0; }
         this.partAt=end<o.p.length ? end : 0;
       } else this.paint(o);
       if (!this.partAt && ++this.ti >= this.todo.length) this.todo = null;
@@ -436,6 +450,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   patches(s, w) {
     const c = this.colourOf(s) || 0, out = [], prev = this.ops.filter(o => o.b === 7).pop();
     for (const g of this.gaps(s)) {
+      if (g.r.p.length <= 26 && this.ops.some(o => o.s === s.si && o.nib)) continue;
       const near = i => { const v = g.r.cov[i], q = g.r.p[i]; return v && v.c === c && Math.hypot(v.x - q[0], v.y - q[1]) < 30 ? v : null; }, p = [], A = near(g.a - 1), Z = near(g.b); if (A) p.push(A.x, A.y); for (let i = g.a; i < g.b; i += 2) p.push(...g.r.p[i]); if (Z) p.push(Z.x, Z.y); else p.push(...g.r.p[g.b - 1]);
       out.push({ ...(this.mode === 'dark' ? { b: c } : { c }), ...(c === 7 && prev ? { h: Math.round(prev._l) } : {}), w, g: 1, s: s.si, p: p.map(Math.round) });
     }
@@ -454,17 +469,19 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   }
   /* colour the inside of a finished traced drawing. phase 1: colour, shadows and patches under her ink; 2: nose, mouth, blush, clothes over it */
   tints(ctx, only, phase) {
+    const hand = this.ops.some(o => o.fine);
+    if (hand && phase === 2) return;
     const lum = h => { const [r, g, b] = rgb(h); return r * .3 + g * .59 + b * .11; }, dark = this.mode === 'dark', P = this.pic, T = [], has = new Set(P.parts.map(p => p.n).filter(Boolean)); ctx.lineCap = ctx.lineJoin = 'round';
     if (!P._late) P._late = new Set(P.parts.filter(p => p.d && !p.s && !p.on && !P.parts.some(q => q.i > p.i && q.s && q.d && !isLine(q) && p.d.some(c => c.p.some((v, k) => k % 4 === 0 && inPoly(q.d, v))))).map(p => p.i));   // nothing traced lies over these
     const small = p => !!(P._late.has(p.i) && !(p.role === 'sun' && p.no) && !(p.keep && !p.solid) && (p.solid || p.no || isLine(p) || (b => Math.hypot(b[2] - b[0], b[3] - b[1]) < 330)(bounds(p.d))));
     /* a detail in the colours of the part it lies on: lighter stays lighter, darker stays darker */
     const seen = p => { if (!this.dn) return false; let a = 0, n = 0; for (const c of p.d) c.p.forEach((q, i) => { if (i % 3) return; const v = this.dc[Math.floor(clampG(q[1])) * GN + Math.floor(clampG(q[0]))]; n++; if (v === 2) a++; }); return a > n * .3; };
     const detail = (p, ub, uf) => {
-      if (!p.no && seen(p) && (p.solid || isLine(p))) return;
+      if (!p.no && (hand || seen(p)) && (p.solid || isLine(p))) return;
       const closed = !isLine(p); if (p.solid) { trail(ctx, p.d); ctx.fillStyle = dark ? '#fff' : p.f && lum(p.f) > 60 ? p.f : DARKLINE; ctx.fill(); return; }
       const [pr, pg, pb] = p.f ? rgb(p.f) : [0, 0, 0], own = p.keep || p.no || (!dark && !p.on && pr > 190 && pr - pg > 90 && pb > 90 && pr > pb), lite = p.f && lum(p.f) >= (uf ? lum(uf) : 170), f = p.f && (own ? p.f : lite ? mix(ub, '#ffffff', dark ? .3 : .62) : mix(ub, darker(ub, .8), .3));
       if (closed && f) volume(ctx, p.d, f, p.keep ? p.f2 : 0, !p.keep || p.no);
-      if (!p.no) { const w = p.w || (closed ? p.on ? 0 : 9 : 9), hot = p.ln && !p.f && (([a, b, c]) => a > 190 && a - b > 70 && c > 70 && a > c)(rgb(p.ln)), col = own || hot ? p.ln || (p.f ? darker(p.f, .56) : DARKLINE) : dark ? '#ffffff' : p.f ? darker(ub, .6) : lum(p.ln || DARKLINE) < 90 ? DARKLINE : lum(p.ln) > 205 ? mix(ub, '#ffffff', .6) : darker(ub, .5); if (w) { if (!closed && p.tap) { ctx.fillStyle = col; taper(ctx, p.d, w, p.tap); } else { ctx.lineWidth = w; ctx.strokeStyle = col; trail(ctx, p.d); ctx.stroke(); } } }
+      if (!p.no && !hand) { const w = p.w || (closed ? p.on ? 0 : 9 : 9), hot = p.ln && !p.f && (([a, b, c]) => a > 190 && a - b > 70 && c > 70 && a > c)(rgb(p.ln)), col = own || hot ? p.ln || (p.f ? darker(p.f, .56) : DARKLINE) : dark ? '#ffffff' : p.f ? darker(ub, .6) : lum(p.ln || DARKLINE) < 90 ? DARKLINE : lum(p.ln) > 205 ? mix(ub, '#ffffff', .6) : darker(ub, .5); if (w) { if (!closed && p.tap) { ctx.fillStyle = col; taper(ctx, p.d, w, p.tap); } else { ctx.lineWidth = w; ctx.strokeStyle = col; trail(ctx, p.d); ctx.stroke(); } } }
     };
     const inside = (p, d, base) => { const K = kids(P, p); if (!K.length) return; ctx.save(); trail(ctx, d); ctx.clip(); K.forEach(q => detail(q, base, p.f)); ctx.restore(); };
     for (const p of P.parts) {

@@ -46,7 +46,7 @@ const drawingTools = {
   // A cold sheet can take several frames to restore. Retain strokes made
   // while it catches up, including a quick tap finished before the last frame.
   waitForInk(p) {
-    const style = { sel: this.sel, rub: this.rub, size: this.size, br: this.br, pat: this.pat, cust: this.cust, bucket: this.bucket };
+    const style = { sel: this.sel, rub: this.rub, size: this.size, detailSize: this.detailSize, br: this.br, pat: this.pat, cust: this.cust, bucket: this.bucket };
     const stroke = { p, style, path: [{x:p.x, y:p.y}] };
     this.waiting.push(stroke); p.waiting = stroke; this.hurry = 1;
   },
@@ -58,7 +58,7 @@ const drawingTools = {
       delete p.waiting;
       if (p.gesture || this.act) continue;
       const now = { x:p.x, y:p.y };
-      const active = { sel:this.sel, rub:this.rub, size:this.size, br:this.br, pat:this.pat, cust:this.cust, bucket:this.bucket };
+      const active = { sel:this.sel, rub:this.rub, size:this.size, detailSize:this.detailSize, br:this.br, pat:this.pat, cust:this.cust, bucket:this.bucket };
       Object.assign(this, style); Object.assign(p, path[0]); this.start(p);
       Object.assign(p, now);
       if (path.length > 1) this.move(p, path.slice(1));
@@ -69,7 +69,7 @@ const drawingTools = {
   // Close only the last few pixels between round caps. Never write a
   // generated point into the original stroke or award progress for a join.
   joinTip(o) {
-    if (o.e || o.m || o.g || o.r !== undefined || o.b !== undefined || o._l < o.w * 2) return;
+    if (o.e || o.m || o.fine || o.g || o.r !== undefined || o.b !== undefined || o._l < o.w * 2) return;
     const p = o._path || o.p, x = p[p.length-2], y = p[p.length-1], sh = this.sh;
     let gap = Math.min(8, 5 / this.u), end;
     const check = (a, b, w) => {
@@ -80,7 +80,7 @@ const drawingTools = {
     for (let j = sh.ops.length - 2, n = 0; j >= 0 && n < 6; j--, n++) {
       const v = sh.ops[j];
       if (v.e) break;
-      if (v.s !== o.s || v.g || v.m || !v.p || v.p.length < 4) continue;
+      if (v.s !== o.s || v.g || v.m || v.fine || !v.p || v.p.length < 4) continue;
       const at = v.guide ? traceGuide(sh.st[v.s], v.guide, v.a, v.fit) : (a, b) => [a,b];
       for (const i of [0, v.p.length-2]) check(...at(v.p[i], v.p[i+1]), v.w);
     }
@@ -124,7 +124,7 @@ const drawingTools = {
     const sh = this.sh, finished = !!this.fin, empty = !sh.ops.length;
     if (!empty && !this.personal()) for (const s of sh.st) this.completeStep(s, false);
     if (this.personal() && !empty) sh.prepare({ k: 4, v3: 1, learn:this.lesson });
-    else { if (empty) this.lesson = 0; sh.prepare({ k: empty ? 2 : 3, skip: finished ? 0 : 2, v3: 1 }); }
+    else { if (empty) this.lesson = 0; sh.prepare({ k: empty ? 2 : 3, skip: finished ? 0 : 2, v3: 1, ...(sh.ops.some(o => o.fine) ? { hand: 1 } : {}) }); }
     this.stage = 2; this.changed = true; this.rub = this.bucket = false;
     if (this.sel === null) this.sel = 6;
     this.lay(); this.t0 = this.touched = T; this.keep(); Snd.pop(9);
@@ -215,15 +215,18 @@ const drawingTools = {
       return;
     }
     this.showExample(c);
-    if (paint) {
-      const z = W < 600 || H < 480 ? 38 : 46;
+    if (paint || this.stage === 1) {
+      const detail = !paint, horizontal = detail ? P.w >= 332 : row;
+      const z = detail ? Math.min(40, Math.max(30, (P.h-41)/3)) : W < 600 || H < 480 ? 38 : 46;
+      const selected = detail ? this.detailSize : this.size;
       for (let i = 0; i < 3; i++) {
-        const x = P.x + 8 + z/2 + (row ? (z+7)*i : 0), y = P.y + P.h - 9 - z/2 - (row ? 0 : (z+7)*(2-i));
-        const on = !this.bucket && !this.dragPaper && this.size === i;
+        const x = P.x + 8 + z/2 + (horizontal ? (z+7)*i : 0), y = P.y + P.h - 9 - z/2 - (horizontal ? 0 : (z+7)*(2-i));
+        const on = !this.bucket && !this.dragPaper && selected === i;
         disc(c, x, y + 2, z/2 + 2, 'rgba(40,20,60,.2)'); disc(c, x, y, z/2 + 2, on ? this.seen() : '#fff');
         disc(c, x, y, z/2 - 1, '#fff'); disc(c, x, y, [3, 8.5, 14][i] * z/44, on ? this.seen() : '#9a8fc0');
-        this.btns.push({ x, y, id: 'size' + i, r: z/2 + 3, q: 1, tap: () => {
-          this.size = i; this.bucket = this.dragPaper = false; this.touched = T; Snd.pop(i*2); this.prefs();
+        this.btns.push({ x, y, id: (detail ? 'detail' : 'size') + i, r: z/2 + 3, q: 1, tap: () => {
+          if (detail) this.detailSize = i; else this.size = i;
+          this.bucket = this.dragPaper = false; this.touched = T; Snd.pop(i*2); this.prefs();
         } });
       }
     }

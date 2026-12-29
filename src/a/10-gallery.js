@@ -35,7 +35,7 @@ function sheetPic(id, px, draft, blank, cached) {
     if (snapshot && snapshot.pt === sh.pt && sh.st && d.d && !prepared && !personal) {
       // Preserve the usual resampling of cached ink at this thumbnail size.
       // The temporary sheet only reads these samples for hers() and tints().
-      sh.load([], v);
+      sh.load([], v); sh.ops = d.o;
       sh.dc.set(snapshot.dc);
       sh.st.forEach((s, i) => {
         s.runs.forEach((r, j) => { r.cov = snapshot.cov[i][j]; });
