@@ -90,7 +90,13 @@ function drawPic(ctx, pic, style = 'ready', o = {}) {
     if (!p.d) return; const line = isLine(p), K = kids(pic, p);
     if (style === 'ready') {
       const col = p.ln || (p.f ? darker(p.f, .56) : DARKLINE);
-      if (!line && p.f) volume(ctx, p.d, p.f, p.f2, p.no || p.flat || p.solid || sub);
+      if (p.soft) {
+        const [x,y,rx,ry,a]=p.soft;
+        ctx.save(); ctx.translate(x,y); ctx.rotate(a); ctx.scale(rx,ry);
+        const fade=ctx.createRadialGradient(0,0,0,0,0,1);
+        fade.addColorStop(0,p.f);fade.addColorStop(1,p.f.slice(0,7)+'00');
+        ctx.fillStyle=fade; ctx.fillRect(-1,-1,2,2); ctx.restore();
+      } else if (!line && p.f) volume(ctx, p.d, p.f, p.f2, p.no || p.flat || p.solid || sub);
       if (K.length) { ctx.save(); trail(ctx, p.d); ctx.clip(); K.forEach(q => one(q, true)); ctx.restore(); }
       if (p.no) return; const w = p.w || (line ? 9 : sub ? 0 : 13); if (!w) return;
       if (line && p.tap) { ctx.fillStyle = col; taper(ctx, p.d, w, p.tap); } else outline(ctx, p.d, col, w);
@@ -104,9 +110,39 @@ function drawPic(ctx, pic, style = 'ready', o = {}) {
   for (const p of pic.parts) if (!(p.on && has.has(p.on)) && !(o.only && !o.only(p))) one(p, false);
 }
 /* eyes are separate so that they can blink and look around. o: {x,y look -1..1, blink 0..1, glow} */
+/* Glazed eyes of the little reef sharks. Keep the eyelids independent of
+   the paint layer so a finished drawing can follow the finger and blink. */
+function plushEye(c, e, lx, ly, blink, glow) {
+  const k = e.r / 50, dir = e.lash || 1, ink = glow ? '#fff' : '#221b3b';
+  c.save(); c.translate(e.x,e.y); c.rotate((e.rot || 0)*Math.PI/180); c.scale(k,k*(e.k || 1));
+  const shut = e.shut || blink>.90, h = shut ? 0 : 1-blink;
+  if (!shut) {
+    c.save(); c.translate(0,23*blink); c.scale(1,h);
+    const shell = [S([-50,13],[-46,-19],[-24,-45],[6,-52],[37,-39],[52,-6],[48,20],[31,38],[0,41],[-33,36])];
+    volume(c,shell,'#c4b4c9','#fffafa',true); c.save(); trail(c,shell); c.clip();
+    const x=4+lx*8, y=ly*8-1;
+    const g=c.createLinearGradient(0,-40,0,43);
+    g.addColorStop(0,'#100e26');g.addColorStop(.48,'#181736');g.addColorStop(.87,e.c);g.addColorStop(1,'#aef1fd');
+    discEye(x,y,44,g); discEye(x,y-6,36,'#0d0d23');
+    discEye(x-14,y-22,12,'#fff');discEye(x+18,y+16,5,'#ffffffee');discEye(x-26,y-5,4,'#fff');
+    c.restore(); outline(c,shell,ink,4);
+    c.fillStyle=ink; taper(c,[L([-51,23],[-47,-21],[-25,-46],[5,-54],[40,-39],[53,-11],[48,22])],13);
+    c.restore();
+  } else {
+    c.fillStyle=ink; taper(c,[L([-58,-1],[-37,17],[-5,23],[33,18],[57,1])],14);
+  }
+  c.scale(dir,1); c.fillStyle=ink;
+  for (let i=0;i<3;i++) {
+    const x=shut ? 25+i*10 : 27+i*9, y=shut ? 19-i*4 : (-44+i*15)*h+23*blink;
+    taper(c,[L([x,y],[x+14,y-4],[x+23-i*2,y-20+i*2])],9,2);
+  }
+  c.restore();
+  function discEye(x,y,r,f){ c.fillStyle=f; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); }
+}
 function drawEyes(ctx, pic, o = {}) {
   const lx = o.x || 0, ly = o.y || 0, b = o.blink || 0;
   for (const e of pic.eyes || []) {
+    if (e.t === 'plush') { plushEye(ctx,e,lx,ly,b,!!o.glow); continue; }
     const { x, y, r } = e, ry = r * (e.k || 1.18), ink = o.glow ? '#fff' : '#2a1c3d';
     ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
     if (o.glow) { const g = ctx.createRadialGradient(x, y, r * .8, x, y, r * 1.6); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r * 1.6, 0, 7); ctx.fill(); }

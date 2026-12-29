@@ -16,6 +16,7 @@
 
 - **Drawings.** 12 pictures to trace with a finger, from a kitten and a house to a horizon with the sea and one with a field.
 - **Unicorns.** 12 different ones: winged, baby, shaggy, sea, ballerina, winter, starry and more.
+- [**Little sharks**](https://latand.github.io/ozhyvy-malyunok/#sharks). Six pictures including a shark pup with a stuffed bunny and a family in a hammock. Tap or swipe through the bubbles to light up the underwater garland.
 - [**Paintings**](https://latand.github.io/ozhyvy-malyunok/#kartyny). Find five stars in a portrait, paint a rainbow with a unicorn or play beach volleyball.
 - [**Museum**](https://latand.github.io/ozhyvy-malyunok/#museum). Explore Van Gogh, Vermeer and Leonardo da Vinci. Tap the eye to sample colours from an original, then try matching a detail to the painting.
 - **Animals.** Panda, dinosaur, penguin, lion cub, frog, hedgehog, octopus, giraffe.
@@ -29,7 +30,7 @@
 
 ## Drawing and colouring
 
-All 96 pictures across 12 sections offer the same three choices. Tap the joystick to play, the pencil to trace or the brush to start colouring.
+All 102 pictures across 13 sections offer the same three choices. Tap the joystick to play, the pencil to trace or the brush to start colouring.
 
 <img src="docs/liudy.png" alt="The eight people in the new gallery section" width="650">
 

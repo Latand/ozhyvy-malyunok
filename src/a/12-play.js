@@ -17,7 +17,7 @@ function fir(c, x, y, s) { c.fillStyle = '#8a5a3a'; c.fillRect(x - s * .05, y - 
 const xBtn = s => { const b = W < 600 ? 48 : 58; return { x: W - b / 2 - 14, y: b / 2 + 14, r: b / 2 + 6, b, tap: () => { Snd.pop(0); go(Gallery); } }; };
 const drawX = (c, b) => roundBtn(c, b.x, b.y, b.b, 'x', pressed === b.x + ',' + b.y);
 /* which kind of play a picture has. mine: straight from the drawing screen */
-function playIt(id) { const p = ownLesson(Box.shown(id)?.o || []) >= 3 ? 'free' : PICS[id].play, s = {river:RiverPlay,volley:VolleyPlay,magic:MagicPlay,museum:MuseumPlay}[p] || (p === 'house' ? House : p === 'sea' || p === 'field' || p === 'night' ? Horizon : Catch); s.id = id; Snd.pop(8); go(s); }
+function playIt(id) { const p = ownLesson(Box.shown(id)?.o || []) >= 3 ? 'free' : PICS[id].play, s = {river:RiverPlay,volley:VolleyPlay,magic:MagicPlay,museum:MuseumPlay,shark:SharkPlay}[p] || (p === 'house' ? House : p === 'sea' || p === 'field' || p === 'night' ? Horizon : Catch); s.id = id; Snd.pop(8); go(s); }
 const kindOf = id => { const p = PICS[id].play, m = modeOf(id); return m === 'dark' ? 'night' : p === 'swim' ? 'sea' : p === 'fly' ? 'sky' : id[0] === 'k' ? 'candy' : ['meadow', 'winter'][(id.charCodeAt(2) + id.length) % 2]; };
 const SIDE = new Set(['m_pes', 'm_ryb', 'm_lys', 'm_cher', 'r_kit', 'r_pes', 'r_slon', 'r_yed', 'r_kyt', 'k_dovg']), isSide = id => SIDE.has(id) || !!PICS[id].side;
 

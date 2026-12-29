@@ -2,6 +2,7 @@
 const SECT = [
   { name: 'малюнки', bg: '#ffcb45', side: '#f7b21f', ink: '#7a4a00', ids: ['vuhastyk', 'm_kit', 'm_more', 'm_zay', 'm_pes', 'm_dim', 'm_pole', 'm_lys', 'm_ryb', 'm_cher', 'm_met', 'm_sova'], icon: 'vuhastyk', at: [500, 330, 1.45] },
   { name: 'єдинороги', bg: '#c9b3ff', side: '#a98af0', ink: '#43208f', ids: ['u_kryla', 'u_maliuk', 'u_veselka', 'u_puhn', 'u_sonko', 'u_more', 'u_tanok', 'u_zyma', 'u_kit', 'u_kvity', 'u_solod', 'u_zirok'], icon: 'u_kvity', at: [480, 420, 1.1] },
+  { name: 'акулки', slug: 'sharks', bg: '#bce9ff', side: '#80c7eb', ink: '#283569', ids: ['sh_bunny', 'sh_family', 'sh_kiss', 'sh_star', 'sh_shell', 'sh_dream'], icon: 'sh_bunny', at: [495, 432, 1.36], samples: true },
   { name: 'картини', slug: 'kartyny', bg: '#ffdfb1', side: '#f2b778', ink: '#753720', ids: ['p_river', 'p_magic', 'p_volley'], icon: 'p_river', at: [485, 295, 1.8], samples: true },
   { name: 'музей', slug: 'museum', bg: '#b7d9ff', side: '#89b8f1', ink: '#18377e', ids: ['a_starry', 'a_sunflowers', 'a_pearl', 'a_mona'], icon: 'a_starry', at: [480, 414, 1.35], samples: true },
   { name: 'звірята', bg: '#a8e07a', side: '#7fc552', ink: '#2c5a10', ids: ['z_panda', 'z_dyno', 'z_pingvin', 'z_lev', 'z_zhaba', 'z_izhak', 'z_vosm', 'z_zhyraf'], icon: 'z_panda', at: [430, 380, 1.4] },
@@ -77,8 +78,15 @@ const Gallery = {
     for (const id in PICS) if (!ids.includes(id)) { Box.release(id); this.forget(id); }
   },
   lay() {
-    const x0 = galW(), aw = W - x0, pad = W < 600 ? 12 : 20, gap = W < 600 ? 12 : 18, n = Math.min(SECT[this.sect].ids.length, aw >= 820 ? 4 : aw >= 560 ? 3 : aw >= 420 && H < 480 ? 3 : 2), w = (aw - pad * 2 - gap * (n - 1)) / n, h = w + (W < 600 ? 34 : 42) + (SECT[this.sect].slug==='museum' ? 18 : 0), top = W < 600 ? 60 : 74;
-    const S = SECT[this.sect], rows = Math.ceil(S.ids.length / n); return { x0, aw, pad, gap, n, w, h, top, max: Math.max(0, top + rows * (h + gap) + pad - H), S };
+    const S=SECT[this.sect], x0=galW(), aw=W-x0, pad=W<600?12:20, gap=W<600?12:18;
+    const count=aw>=820?4:aw>=560 || aw>=420 && H<480?3:2;
+    const n=Math.min(count,S.slug==='sharks'?3:S.ids.length), rows=Math.ceil(S.ids.length/n);
+    const caption=(W<600?34:42)+(S.slug==='museum'?18:0), top=W<600?60:74;
+    const across=(aw-pad*2-gap*(n-1))/n;
+    // Keep the reef's two rows of three together on wide screens.
+    const w=S.slug==='sharks' && n===3 ? Math.min(across,Math.max(148,(H-top-pad-gap)/2-caption)) : across;
+    const h=w+caption, inset=(aw-n*w-gap*(n-1))/2;
+    return {x0,aw,pad:inset,gap,n,w,h,top,max:Math.max(0,top+rows*(h+gap)+pad-H-(S.slug==='sharks'?gap:0)),S};
   },
   rect(i, L = this.lay()) { return { x: L.x0 + L.pad + (i % L.n) * (L.w + L.gap), y: L.top + Math.floor(i / L.n) * (L.h + L.gap) - this.sy[this.sect], w: L.w, h: L.h }; },
   /* the column of sections: two in a row on a phone lying down; it scrolls when they do not all fit */

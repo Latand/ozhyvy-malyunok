@@ -30,7 +30,7 @@ for(const [i,section] of SECT.entries()) {
     g.down(...point);g.up(...point);
     assert.ok(D.sh.ops.at(-1).f,id);
     choose(id,'joy');
-    assert.ok([G.Catch,G.House,G.Horizon,G.RiverPlay,G.MagicPlay,G.VolleyPlay,G.MuseumPlay].includes(G.scr) && G.scr.id===id,id);
+    assert.ok([G.Catch,G.House,G.Horizon,G.RiverPlay,G.MagicPlay,G.VolleyPlay,G.MuseumPlay,G.SharkPlay].includes(G.scr) && G.scr.id===id,id);
     g.step(16);
     assert.deepEqual(g.err,[]);
     G.go(A,true);total++;
