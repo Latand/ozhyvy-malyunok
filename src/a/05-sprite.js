@@ -47,7 +47,7 @@ function sprite(id, k, src, only, edge = 1, have) {
   }
   // traced: her tint and her line, and only what is close to the figure
   const painted = hasPaint(sh); let ink = sh.ink; if (only) { const own = new Sheet(id, k, undefined, src.pt, only); own.play(roleOps(sh, src.o, only)); ink = own.ink; }
-  const mine = parts.filter(p => !(painted && p.no && p.role !== 'sun' && p.role !== 'moon')).map(p => [sh.hers(p), isLine(p)]);
+  const mine = parts.filter(p => !(painted && p.no && !(pic.fullSheet && p.role === 'frame') && p.role !== 'sun' && p.role !== 'moon')).map(p => [sh.hers(p), isLine(p)]);
   l.fillStyle = l.strokeStyle = '#000'; silhouette(l, mine, only ? 170 : 118); l.globalCompositeOperation = 'source-in'; l.drawImage(ink, -PAD, -PAD, 1000 + PAD * 2, 1000 + PAD * 2);
   if (edge) { c.fillStyle = c.strokeStyle = mode === 'dark' ? 'rgba(255,255,255,.16)' : '#fff'; silhouette(c, mine, mode === 'dark' ? 70 : 78); }
   if (painted) {                                   // only what she painted herself, on white paper

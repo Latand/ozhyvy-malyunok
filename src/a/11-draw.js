@@ -72,6 +72,7 @@ const Draw = {
     this.sheet(c, m, dark); this.look2(dt, pic); this.face(c, pic, dark); c.restore(); this.hops = false; this.round(c);
     this.palette(c); if (this.rub && this.act && this.act.ink) this.ring(c);
     this.hand(c); this.buttons(c); this.warning(c);
+    if (this.menu === 'museum') { MuseumPlay.show(c,this); return; }
     if (this.menu === 'patterns') { this.swatches(c); return; }
     if (this.menu) { this.guideChoices(c); return; }
     if (this.pan) { this.btns = []; this.drawPanel(c); return; } Fx.draw(c, dt); this.lens(c);
@@ -303,6 +304,7 @@ const Draw = {
       p.mending = this.spill.ends.some(([x,y]) => Math.hypot(p.x-this.ox-x*this.u, p.y-this.oy-y*this.u)<36);
     }
     this.stopWarning();
+    if (this.menu === 'museum') MuseumPlay.sample(this,p);
     if (this.menu) { this.menu = false; this.qkey = ''; p.dead = 1; return; }
     if (T < this.peek) { this.peek = 0; this.qkey = ''; }
     this.touched = T;

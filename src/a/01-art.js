@@ -95,7 +95,7 @@ function drawPic(ctx, pic, style = 'ready', o = {}) {
       if (p.no) return; const w = p.w || (line ? 9 : sub ? 0 : 13); if (!w) return;
       if (line && p.tap) { ctx.fillStyle = col; taper(ctx, p.d, w, p.tap); } else outline(ctx, p.d, col, w);
     } else {
-      if (p.no) return; const col = o.line || DARKLINE, w = p.solid ? 5 : line ? Math.min(10, p.w || 9) : sub ? 8 : p.s || !o.thin ? 13 : 9, kw = o.kw || 1, show = !o.ink || o.ink(p);
+      if (p.no || p.ornament) return; const col = o.line || DARKLINE, w = p.paintWidth || (p.solid ? 5 : line ? Math.min(10, p.w || 9) : sub ? 8 : p.s || !o.thin ? 13 : 9), kw = o.kw || 1, show = !o.ink || o.ink(p);
       if (!line) { trail(ctx, p.d); ctx.fillStyle = p.solid && show ? col : '#ffffff'; ctx.fill(); }
       if (K.length) { ctx.save(); trail(ctx, p.d); ctx.clip(); K.forEach(q => one(q, true)); ctx.restore(); }
       if (!show) return; if (line && p.tap) { ctx.fillStyle = col; taper(ctx, p.d, w * 1.15 * kw, p.tap); } else { ctx.strokeStyle = col; ctx.lineWidth = w * kw; trail(ctx, p.d); ctx.stroke(); }

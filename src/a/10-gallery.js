@@ -2,6 +2,8 @@
 const SECT = [
   { name: 'малюнки', bg: '#ffcb45', side: '#f7b21f', ink: '#7a4a00', ids: ['vuhastyk', 'm_kit', 'm_more', 'm_zay', 'm_pes', 'm_dim', 'm_pole', 'm_lys', 'm_ryb', 'm_cher', 'm_met', 'm_sova'], icon: 'vuhastyk', at: [500, 330, 1.45] },
   { name: 'єдинороги', bg: '#c9b3ff', side: '#a98af0', ink: '#43208f', ids: ['u_kryla', 'u_maliuk', 'u_veselka', 'u_puhn', 'u_sonko', 'u_more', 'u_tanok', 'u_zyma', 'u_kit', 'u_kvity', 'u_solod', 'u_zirok'], icon: 'u_kvity', at: [480, 420, 1.1] },
+  { name: 'картини', slug: 'kartyny', bg: '#ffdfb1', side: '#f2b778', ink: '#753720', ids: ['p_river', 'p_magic', 'p_volley'], icon: 'p_river', at: [485, 295, 1.8], samples: true },
+  { name: 'музей', slug: 'museum', bg: '#b7d9ff', side: '#89b8f1', ink: '#18377e', ids: ['a_starry', 'a_sunflowers', 'a_pearl', 'a_mona'], icon: 'a_starry', at: [480, 414, 1.35], samples: true },
   { name: 'звірята', bg: '#a8e07a', side: '#7fc552', ink: '#2c5a10', ids: ['z_panda', 'z_dyno', 'z_pingvin', 'z_lev', 'z_zhaba', 'z_izhak', 'z_vosm', 'z_zhyraf'], icon: 'z_panda', at: [430, 380, 1.4] },
   { name: 'люди', bg: '#82e1dc', side: '#54c9c5', ink: '#064c54', ids: ['l_artist', 'l_space', 'l_dancer', 'l_football', 'l_pilot', 'l_doctor', 'l_chef', 'l_garden'], icon: 'l_artist', at: [485, 327, 1.4], samples: true },
   { name: 'казка', bg: '#8fd0ff', side: '#5fb0ee', ink: '#0f4577', ids: ['f_drakon', 'f_rusalka', 'f_zamok', 'f_feya', 'f_prynts', 'f_hnom', 'f_lytsar', 'f_zhar'], icon: 'f_drakon', at: [480, 400, 1.3] },
@@ -75,7 +77,7 @@ const Gallery = {
     for (const id in PICS) if (!ids.includes(id)) { Box.release(id); this.forget(id); }
   },
   lay() {
-    const x0 = galW(), aw = W - x0, pad = W < 600 ? 12 : 20, gap = W < 600 ? 12 : 18, n = aw >= 820 ? 4 : aw >= 560 ? 3 : aw >= 420 && H < 480 ? 3 : 2, w = (aw - pad * 2 - gap * (n - 1)) / n, h = w + (W < 600 ? 34 : 42), top = W < 600 ? 60 : 74;
+    const x0 = galW(), aw = W - x0, pad = W < 600 ? 12 : 20, gap = W < 600 ? 12 : 18, n = Math.min(SECT[this.sect].ids.length, aw >= 820 ? 4 : aw >= 560 ? 3 : aw >= 420 && H < 480 ? 3 : 2), w = (aw - pad * 2 - gap * (n - 1)) / n, h = w + (W < 600 ? 34 : 42) + (SECT[this.sect].slug==='museum' ? 18 : 0), top = W < 600 ? 60 : 74;
     const S = SECT[this.sect], rows = Math.ceil(S.ids.length / n); return { x0, aw, pad, gap, n, w, h, top, max: Math.max(0, top + rows * (h + gap) + pad - H), S };
   },
   rect(i, L = this.lay()) { return { x: L.x0 + L.pad + (i % L.n) * (L.w + L.gap), y: L.top + Math.floor(i / L.n) * (L.h + L.gap) - this.sy[this.sect], w: L.w, h: L.h }; },
@@ -88,7 +90,7 @@ const Gallery = {
   tab(i) {
     const x0 = galW(), q = this.cell(), y0 = Math.max(q.two ? 6 : 10, (H - q.c*q.n)/2) - clamp(this.ty, 0, q.max);
     if (q.two) return { x: i % 2 ? 92 : 32, y: y0 + q.c * (Math.floor(i/2) + .5), r: 22, f: 0, k: 1.08 };
-    // A single line keeps all ten sections reachable without scrolling on a typical phone.
+    // Use compact captions for smaller heights.
     const compact = q.c < 94;
     return { x: x0/2, y: y0 + q.c*(i+.5) - (compact ? 9 : 14), compact,
       r: Math.min(x0*.335, q.c*(compact ? .275 : .31)), f: x0 < 90 ? 12 : 14, k: 1.12 };
@@ -169,7 +171,10 @@ const Gallery = {
       if (this.pics[key] || !Box.has(id)) c.drawImage(this.pics[key] || this.pics['-'+key], 0, 0, r.w, r.w);
       else coming(c, this.pics['-'+key], 0, 0, r.w, dark);
       if (i === first && this.pics[key] && T % 2.6 < .16) { c.save(); c.scale(r.w / 1040, r.w / 1040); c.translate(20, 20); const m = PICS[id].eyes || []; c.fillStyle = dark ? NIGHT : PAPER; m.forEach(e => disc(c, e.x, e.y, e.r * 1.2, c.fillStyle)); drawEyes(c, PICS[id], { blink: 1, glow: 0 }); c.restore(); }
-      word(c, PICS[id].name, r.w / 2, r.w + (r.h - r.w) * .36, W < 600 ? 17 : 21, dark ? '#ffe88a' : '#4a3a63', 'center', r.w - 14); c.restore();
+      const work=MuseumPlay.works[id];
+      word(c, PICS[id].name, r.w/2, r.w+(r.h-r.w)*(work ? .22 : .36), W<600?17:21, dark?'#ffe88a':'#4a3a63','center',r.w-14);
+      if(work)word(c,work.by,r.w/2,r.w+(r.h-r.w)*.66,W<600?13:16,'#665687','center',r.w-12);
+      c.restore();
     });
     // Keep tab icons across sections. Upgrade one sketch per frame on first load.
     let tabMade = renderedPreview || this.drag || this.col; this.tabsPending = false;

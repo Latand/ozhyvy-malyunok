@@ -56,6 +56,7 @@ function redraw() { Views.L = []; Views.job = null; Gallery.pics = {}; Chooser.p
 function start(keep) {
   const hash = (() => { try { return decodeURIComponent((self.location && self.location.hash || '').slice(1)).split(','); } catch (e) { return []; } })(), test = !!PICS[hash[0]] && /^(tempo|many2?|menu)$/.test(hash[1]); Box.off = test;
   Draw.recall(); main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); if (!test) { Box.load(); Views.open(); } Box.changed = id => Gallery.forget(id);
+  const section = SECT.findIndex(s => s.slug && s.slug === hash[0]); if (section >= 0) Gallery.sect = section;
   if (keep && keep.sect >= 0) Gallery.sect = keep.sect % SECT.length; go(Gallery); if (keep && keep.draw && PICS[keep.draw]) { Draw.id = keep.draw; go(Draw); }
   const [h, more] = hash; if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (test) { Tempo.many = more !== 'tempo'; Tempo.full = more === 'menu'; Tempo.dpr = more === 'many2' ? 2 : 0; Tempo.start(); } } if (hash.includes('lag')) Lag.start();      // address#m_zay opens the bunny
   main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);

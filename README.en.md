@@ -16,6 +16,8 @@
 
 - **Drawings.** 12 pictures to trace with a finger, from a kitten and a house to a horizon with the sea and one with a field.
 - **Unicorns.** 12 different ones: winged, baby, shaggy, sea, ballerina, winter, starry and more.
+- [**Paintings**](https://latand.github.io/ozhyvy-malyunok/#kartyny). Find five stars in a portrait, paint a rainbow with a unicorn or play beach volleyball.
+- [**Museum**](https://latand.github.io/ozhyvy-malyunok/#museum). Explore Van Gogh, Vermeer and Leonardo da Vinci. Tap the eye to sample colours from an original, then try matching a detail to the painting.
 - **Animals.** Panda, dinosaur, penguin, lion cub, frog, hedgehog, octopus, giraffe.
 - **People.** Artist, astronaut, ballerina, footballer, pilot, doctor, chef and gardener.
 - **Fairy tale.** Baby dragon, mermaid, castle, fairy, princess, gnome, knight, firebird.
@@ -27,7 +29,7 @@
 
 ## Drawing and colouring
 
-All 89 pictures across 10 sections offer the same three choices. Tap the joystick to play, the pencil to trace or the brush to start colouring.
+All 96 pictures across 12 sections offer the same three choices. Tap the joystick to play, the pencil to trace or the brush to start colouring.
 
 <img src="docs/liudy.png" alt="The eight people in the new gallery section" width="650">
 
@@ -76,4 +78,4 @@ The page is built from [src](src): plain JavaScript on one canvas, no libraries.
 
 ## Credits
 
-The Shantell Sans typeface is under the SIL OFL 1.1, see [licenses](licenses/Shantell-Sans-OFL.txt). All the pictures were made for this game.
+The Shantell Sans typeface is under the SIL OFL 1.1, see [licenses](licenses/Shantell-Sans-OFL.txt). See [Museum](src/MUSEUM.md) for the paintings and image sources.

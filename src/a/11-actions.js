@@ -173,8 +173,9 @@ const drawingTools = {
     if (this.zoom > 1) left.push(item('hand', () => { this.dragPaper = !this.dragPaper; this.touched = T; }, true, this.dragPaper));
     if (this.stage === 0) {
       left.push(item('lessons', () => { this.menu = true; this.qkey = ''; Snd.pop(5); },true,this.lesson>0));
-      if (this.personal()) left.push(item('peek', () => { this.peek = T<this.peek ? 0 : T+4; this.qkey=''; },true,T<this.peek));
+      if (this.personal() && !MuseumPlay.works[this.id]) left.push(item('peek', () => { this.peek = T<this.peek ? 0 : T+4; this.qkey=''; },true,T<this.peek));
     }
+    if (MuseumPlay.works[this.id]) left.push(item('peek', () => { this.menu = 'museum'; this.qkey = ''; Snd.pop(4); }));
     if (this.stage === 2) left.push(item('bucket', () => {
       this.bucket = !this.bucket; this.dragPaper = this.rub = false;
       if (this.sel === null) this.sel = 6;
