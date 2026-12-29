@@ -359,9 +359,14 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   finish(o) { if (o.p && o.p.length > 2) { this.seg(o, true); this.flush(); } else if (o.t && o.r !== undefined && this.pg && o.p.length) { const h = o.w, [x, y] = o.p; this.inside(o.r, [x - h, y - h, x + h, y + h], t => brushTap(t, o)); } this.flush(); if (o._guide) { delete o._guide; delete o._path; } }
   /* the bounds of an area in units; the paper round the picture has none */
   span(r) { const B = this.box, P = this.pg; if (r === regions(P).bg) return [B.x, B.y, B.x + B.w, B.y + B.h]; const M = P._sp || (P._sp = {}); if (M[r]) return M[r]; let a = GN, b = GN, c = -1, d = -1; for (let i = 0; i < this.lab.length; i++) if (this.lab[i] === r) { const x = i % GN, y = Math.floor(i / GN); if (x < a) a = x; if (x > c) c = x; if (y < b) b = y; if (y > d) d = y; } return M[r] = [a * 4 - 8, b * 4 - 8, c * 4 + 12, d * 4 + 12]; }
-  fillArea(r, c, grow, b, replace, pat) {                           // paint goes under what she has already painted
+  fillArea(r, c, grow, b, replace, pat, stamp) {                           // paint goes under what she has already painted
     const bx = this.span(r);
-    this.inside(r, bx, t => { t.fillStyle = pat ? patternPaint(t,pat,c) : brushFill(t, b || 0, c); if (grow) { t.beginPath(); t.arc(grow[0], grow[1], grow[2], 0, 7); t.fill(); } else t.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]); }, replace ? 'source-over' : 'destination-over');
+    this.inside(r, bx, t => {
+      t.fillStyle = pat ? patternPaint(t,pat,c) : brushFill(t, b || 0, c);
+      if (grow) { t.beginPath(); t.arc(grow[0], grow[1], grow[2], 0, 7); t.fill(); }
+      else t.fillRect(bx[0], bx[1], bx[2] - bx[0], bx[3] - bx[1]);
+      if (stamp) stampDetail(t, bx, b, c);
+    }, replace ? 'source-over' : 'destination-over');
   }
   setArea(r, v, fx = 0, replace) { for (let i = 0; i < this.lab.length; i++) if (this.lab[i] === r) { this.grid[i] = v; if (replace || !v || !this.fx[i]) this.fx[i] = fx; } this.got[r] = v ? this.all[r] : 0; }
   wipe(r) { const B = this.box; this.inside(r, this.span(r), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); this.setArea(r, 0); }
@@ -380,7 +385,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
       }
       if (o.k >= 2) { this.prepare(o); continue; }
       if (o.k) { this.mark(); continue; } if ((o.r !== undefined || o.f !== undefined || o.x !== undefined || o.z) && !this.pg) continue;
-      if (o.f !== undefined) { this.fillArea(o.f, o.c, null, o.t, o.bkg, o.pat); this.setArea(o.f, 1, (o.t || 0) * 8 + closest(o.c) + 1, o.bkg); this.ops.push({ ...o }); continue; }
+      if (o.f !== undefined) { this.fillArea(o.f, o.c, null, o.t, o.bkg, o.pat, o.stamp); this.setArea(o.f, 1, (o.t || 0) * 8 + closest(o.c) + 1, o.bkg); this.ops.push({ ...o }); continue; }
       if (o.x !== undefined) { this.wipe(o.x); this.ops.push({ ...o }); continue; }
       if (o.r !== undefined && !o.e && o.p.length > 2) { this.whole(o); continue; }
       const q = this.begin({ ...o, p: [] }); for (let i = 0; i < o.p.length; i += 2) this.add(q, o.p[i], o.p[i + 1]); this.finish(q);
@@ -421,7 +426,7 @@ const q = o.w * (o.t ? .95 : .5) + 2; const b = [Math.min(m0[0], ax, m1[0], X) -
   catchUp() { if (this.todo && !this.mute) this.work(1e9); return this; }
   paint(o) {
     this.mute = 1; const ops = this.ops; this.ops = []; try {
-      if (o.k >= 2) this.outlines(o); else if (o.k) { if (this.dn) this.small(); } else if (o.f !== undefined) this.fillArea(o.f, o.c, null, o.t, o.bkg, o.pat); else if (o.x !== undefined) { const B = this.box; this.inside(o.x, this.span(o.x), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); }
+      if (o.k >= 2) this.outlines(o); else if (o.k) { if (this.dn) this.small(); } else if (o.f !== undefined) this.fillArea(o.f, o.c, null, o.t, o.bkg, o.pat, o.stamp); else if (o.x !== undefined) { const B = this.box; this.inside(o.x, this.span(o.x), t => { t.fillStyle = '#000'; t.fillRect(B.x, B.y, B.w, B.h); }, 'destination-out'); }
       else if (o.r !== undefined && !o.e && o.p.length > 2) this.lines(o); else { const q = this.begin({ ...o, p: [] }); for (let i = 0; i < o.p.length; i += 2) this.add(q, o.p[i], o.p[i + 1]); this.finish(q); }
     } finally { this.mute = 0; this.ops = ops; }
   }

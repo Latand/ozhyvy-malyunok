@@ -7,6 +7,7 @@ const Views = {
     let h = 2166136261; const n = v => { h = Math.imul(h ^ (v | 0), 16777619); }, s = v => { if (typeof v === 'string') for (let i = 0; i < v.length; i++) n(v.charCodeAt(i)); else n(v === undefined ? -7 : v); };
     for (const o of ops) { s(o.c); s(o.b); s(o.r); s(o.t); s(o.w); s(o.f); s(o.x);
       if (o.pat) s(o.pat);
+      if (o.stamp) s(256);
       if (o.fit) s(o.fit);
       if (o.a || o.v3 || o.learn) { s(o.a); s(o.v3); s(o.learn); }
       if (o.k !== undefined || o.bkg !== undefined || o.skip !== undefined || o.v2 !== undefined || o.guide !== undefined) {

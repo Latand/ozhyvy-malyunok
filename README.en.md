@@ -50,7 +50,8 @@ All 102 pictures across 13 sections offer the same three choices. Tap the joysti
 - If the bucket finds a gap, pulsing dots show where to connect the ends. A temporary tint shows where paint could escape through larger gaps. Before applying any paint, tap the **pencil** beside the gap to repair the outline, then tap the brush again.
 - A **magnified view** with an open crosshair appears on contact with a finger, stylus or mouse. It works with the pencil, brushes, eraser and bucket. When there is space it stays above the picture, and it hides while you pan or zoom.
 - After tracing the main outlines, draw **fine details** such as whiskers and leaves using the lavender guides. Draw your own shapes or pause to see a hand follow the next curve.
-- The **three dots** at bottom left set the pencil size for details and the brush size for colouring separately. All three brushes narrow on tiny areas and leave room for more strokes. Use the bucket for a one-tap fill.
+- The **three dots** at bottom left set the pencil size for details and the brush size for colouring separately. The magnifier zooms in up to 6× for tiny details.
+- **The widest brush** fills a small enclosed shape with one quick tap. The shape flashes once and the magnifier stays long enough to show the result. Drag to paint by hand or use either smaller brush. For larger fills, use the bucket.
 - The **magnifier** cycles through 2×, 4× and the original scale. Use the **hand** to pan. Two-finger gestures and the mouse wheel work too.
 
 ### Patterns and outlines

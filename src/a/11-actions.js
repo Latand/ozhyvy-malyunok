@@ -3,6 +3,7 @@
 const toolHeight = () => H < 480 ? 44 : W < 600 ? 52 : 64;
 const drawingTools = {
   view(z, x, y, a, b) {
+    this.stopGlint();
     const P = this.P, midX = P.x + P.w / 2, midY = P.y + P.h / 2;
     this.zoom = clamp(z, 1, 4);
     if (this.zoom < 1.02) { this.zoom = 1; this.dragPaper = false; }

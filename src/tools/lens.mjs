@@ -33,7 +33,7 @@ for (const i of [0,4]) {
   const {r,w} = D.act.ink, side = 4*Math.sqrt(D.sh.all[r]);
   assert.ok(w < .46*side && w > .34*side, 'medium leaves room for hand colouring');
   assert.ok(w*D.u > 1.5 && w < D.wid*.21);
-  assert.equal(D.loupe.zoom, 4);
+  assert.ok(D.loupe.zoom > 4 && D.loupe.zoom <= 6, 'magnify the smallest pads further');
   assert.ok(D.loupe.rect[3] <= D.oy+g.G.PICS.m_kit._top*D.u+.01, 'dock above the whole picture on tall phones');
   assert.deepEqual(pixel(D.loupe.x,D.loupe.y), ink(...paw[i]), 'the loupe shows the new dab');
   g.up(...p); g.step(16);

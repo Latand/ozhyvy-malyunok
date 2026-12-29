@@ -17,6 +17,7 @@ const lensTools = {
   lensView() {
     if (this.menu || this.pan || this.pinch || this.dragPaper) return null;
     const p = this.act || (ptrs.size === 1 && ptrs.values().next().value);
+    if (!p && this.glint?.lens) return this.glint.lens;
     if (!p || p.dead || p.gesture || !this.onPaper(p) || !(p.ink || p.pour || p.waiting)) return null;
     const old = this.loupe?.pointer === p ? this.loupe : null;
     const P = this.P, px = p.x, py = p.y;
@@ -67,7 +68,8 @@ const lensTools = {
       if (!anchor) continue;
       const {x,y} = anchor, width = (p.ink?.w || 0)*this.u;
       // Magnify hairlines more. Leave enough context around the wide brush.
-      const zoom = Math.max(1.35, Math.min((p.ink?.fine ? 4.6 : 4) / Math.sqrt(this.zoom),
+      const target = p.detailSpan ? clamp(1.5*r/(p.detailSpan*this.u), 4, 6) : p.ink?.fine ? 4.6 : 4;
+      const zoom = Math.max(1.35, Math.min(target / Math.sqrt(this.zoom),
         width ? r*1.12/width : 4));
       return { x,y,r,px,py,zoom,pointer:p,ink:p.ink,paper:P,rect:[x-pad,y-pad,x+pad,y+pad] };
     }
@@ -77,7 +79,7 @@ const lensTools = {
   // A stationary loupe can still see the ink or an eye beneath it change.
   lensDamage(add, dirty) {
     const old = this.loupe, next = this.loupe = this.lensView();
-    this.refreshLens = old !== next;
+    this.refreshLens = old !== next || !!next?.confirm;
     if (!old) return;
     const [l,t,r,b] = old.rect, h = old.r / old.zoom + 12;
     if (this.refreshLens || dirty.some(q =>
@@ -94,6 +96,7 @@ const lensTools = {
     const {x,y,r,px,py,zoom,ink} = this.loupe, dark = this.mode === 'dark';
     const accent = this.rub ? '#7865b1' : ink?.b !== undefined ? GLOW[ink.b] : this.seen();
     c.save();
+    if (this.loupe.confirm) c.globalAlpha *= clamp((this.glint.start+.58-T)/.14,0,1);
     disc(c, x, y+3, r+6, 'rgba(44,25,86,.22)');
     disc(c, x, y, r+6, '#fff');
     disc(c, x, y, r+3, '#7152d5');
@@ -122,6 +125,7 @@ const lensTools = {
       c.lineWidth=2.5; c.strokeStyle='#ffffffcb'; c.stroke();
       c.lineWidth=1; c.strokeStyle='#4536679a'; c.stroke();
     }
+    if (this.loupe.confirm) { c.restore(); return; }
     c.lineCap='round'; c.beginPath();
     for (const i of [-1,1]) {
       c.moveTo(x+5*i,y); c.lineTo(x+10*i,y);

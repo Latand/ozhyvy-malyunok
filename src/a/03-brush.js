@@ -83,6 +83,20 @@ function brushTap(t, o) {
   else if (B === 1 || B === 9 || B === 3 || B === 7) for (let i = 1; i < (B === 1 ? 7 : 5); i++) { const a = i * 1.7; brush(t, { ...o, p: [Math.round(x + Math.cos(a) * w * .1), Math.round(y + Math.sin(a) * w * .1)], _k: i * 5, _n: 0 }, 0); }
   else if (B === 11) for (const k of [-1, 0, 1]) for (const v of [-1, 1]) { t.save(); t.translate(x + k * w * .24, y); t.translate(0, v * w * .13); t.rotate(v * -.62); t.fillStyle = v < 0 ? mix(C, '#ffffff', .22) : C; t.beginPath(); t.ellipse(0, 0, w * .19, w * .09, 0, 0, 7); t.fill(); t.restore(); }
 }
+// A tap fills the shape and keeps the character of the selected brush.
+// Use the region bounds so the same print survives a change of screen.
+function stampDetail(t, [x,y,X,Y], b, c) {
+  if (b === 2 || b === 4 || b === 12) return; // already textured
+  if (b === 5) {
+    const ramp = t.createLinearGradient(x+8,y+8,X-8,Y-8);
+    RAIN.forEach((colour,i) => ramp.addColorStop(i/(RAIN.length-1),colour));
+    t.fillStyle = ramp; t.fillRect(x,y,X-x,Y-y);
+    return;
+  }
+  const w = Math.max(6, .84*(Math.min(X-x,Y-y)-16));
+  const o = {c,t:b,w,p:[(x+X)/2,(y+Y)/2],_k:0,_n:0};
+  t.save(); brush(t,o,0); brushTap(t,o); t.restore();
+}
 /* the colour with which an almost finished area is closed */
 const brushFill = (t, b, c) => { const C = CO(c); return b === 2 ? tileOf(t, 'chalk', c) : b === 4 ? tileOf(t, 'glitter', c) : b === 12 ? tileOf(t, 'skin', c) : b === 13 ? mix(C, '#1a0f3a', .2) : b === 1 ? mix(C, '#ffffff', .38) : b === 3 ? mix(C, '#2a0f4a', .1) : b === 6 ? mix(C, '#ffffff', .68) : b === 10 ? mix(C, '#ffffff', .76) : b === 11 ? mix(C, '#2a0f4a', .2) : b === 7 ? mix(C, '#ffffff', .8) : b === 9 ? mix(C, '#ffffff', .72) : b === 5 ? '#fff1c4' : C; };
 
