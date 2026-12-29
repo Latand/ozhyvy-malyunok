@@ -5,10 +5,22 @@
 - `node build.mjs site ..` збирає `index.html` у корені. Для складання потрібен лише Node.
 - Для перевірок і картинок: `npm install`, потім `node tools/look.mjs art/pets.js out.png` або `node tools/test.mjs 1024 700`.
 
+## Мова гри
+
+На першому запуску гра відкривається українською. Перемикач у галереї зберігає вибір у `ozhyvy-language`. Посилання `?lang=en` або `?lang=uk` задає мову для цього запуску. Наприклад, `?lang=en#museum` відкриває музей англійською. Зміна мови в галереї також оновлює параметр у такому посиланні.
+
+- Додавайте назви малюнків за сталим ідентифікатором у `a/02-picture-names.js`, а назви розділів у поле `en` у `a/10-gallery.js`. Для підписів викликайте `tr(uk, en)` під час показу екрана.
+- Кирилицю і латиницю Shantell Sans вбудовано в HTML. Файл `shantell-latin-700.woff` підготовлено з [Shantell Sans Normal Bold](https://github.com/arrowtype/shantell-sans) за ліцензією [SIL OFL](shantell-OFL.txt), Git blob `2e96d597ff0d5a888d61334b4fecff8c84775d22`.
+
+```sh
+pyftsubset Shantell_Sans-Normal-Bold.ttf --output-file=shantell-latin-700.woff --flavor=woff --unicodes='U+0020-007E,U+00A0-00FF,U+2010-2027,U+2030-203A,U+20AC,U+2122,U+2190-2193,U+2212' --layout-features='kern,liga,calt' --name-IDs='*' --name-languages='*' --no-hinting
+```
+
 ## Перевірки малювання
 
 Запускайте з теки `src` після `npm install`. Тести використовують Skia та синтетичні дотики.
 
+- `node tools/language.mjs` перевіряє обидві мови, підписи, перемикання на різних екранах і збереження малюнка.
 - `node tools/garden.mjs` перевіряє [сад](GARDEN.md), колір квітки й героя після перезавантаження, усі сторінки альбому та поворот екрана.
 - `node tools/catch.mjs` перевіряє дотики, свайпи, повернення до малювання, появу друзів та одну нагороду за раунд.
 - `node tools/sharks.mjs` перевіряє всі шість акулок, гру з бульбашками, зміну орієнтації та відновлення кольорів.

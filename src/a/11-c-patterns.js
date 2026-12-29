@@ -1,5 +1,4 @@
 /* Nine swatches, including a plain marker, shared by the brush and bucket. */
-const swatchNames = ['Без узору','Горошок','Смужки','Сердечка','Зірочки','Квіти','Хвилі','Клітинка','Ромбики'];
 const patternTools = {
   selectPattern(id) {
     this.menu = false;
@@ -32,13 +31,17 @@ const patternTools = {
     c.restore();
   },
   swatches(c) {
+    const swatchNames = tr(
+      ['Без узору','Горошок','Смужки','Сердечка','Зірочки','Квіти','Хвилі','Клітинка','Ромбики'],
+      ['Plain','Dots','Stripes','Hearts','Stars','Flowers','Waves','Checks','Diamonds']
+    );
     const tight=H<420, gap=tight ? 7 : 10, head=tight ? 44 : 57;
     const w=Math.min(540,W-20,H*1.35), h=Math.min(H-16,w*.89+head);
     const x=(W-w)/2,y=(H-h)/2, cw=(w-28-2*gap)/3, ch=(h-head-14-2*gap)/3;
     const label=Math.min(19,ch*.22), hue=this.hue();
     c.save(); c.fillStyle='rgba(40,23,72,.66)';c.fillRect(0,0,W,H);
     rbox(c,x,y,w,h,24);c.fillStyle='#fffdf8';c.fill();
-    word(c,'Візерунки',W/2,y+head/2,tight?21:26,'#482681','center',w-100);
+    word(c,tr('Візерунки','Patterns'),W/2,y+head/2,tight?21:26,'#482681','center',w-100);
     const close={id:'x',x:x+w-27,y:y+head/2,r:21,q:1,tap:()=>{this.menu=false;this.qkey='';}};
     roundBtn(c,close.x,close.y,35,'x',false);
     this.btns=[close];

@@ -3,10 +3,34 @@
 const MuseumPlay = (() => {
   const blue='#302655', gold='#ffce53';
   const works = {
-    a_starry: {title:'Зоряна ніч',by:'Вінсент ван Гог',year:'1889',tip:'Бачиш, як небо закручується у хвилі?', palette:[[.92,.17],[.65,.27],[.5,.3],[.2,.52],[.72,.65]], details:[[.51,.33],[.84,.19],[.22,.58]]},
-    a_sunflowers: {title:'Соняшники',by:'Вінсент ван Гог',year:'1888',tip:'Скільки відтінків жовтого ти бачиш?', palette:[[.09,.08],[.65,.44],[.36,.88],[.52,.28],[.28,.56]], details:[[.54,.41],[.5,.81],[.26,.28]]},
-    a_pearl: {title:'Дівчина з перловою сережкою',by:'Ян Вермер',year:'близько 1665',tip:'Знайди білий відблиск на сережці.', palette:[[.07,.65],[.58,.29],[.38,.45],[.75,.25],[.58,.55]], details:[[.58,.54],[.55,.27],[.42,.4]]},
-    a_mona: {title:'Мона Ліза',by:'Леонардо да Вінчі',year:'бл. 1503–1519',tip:'Знайди звивисту дорогу ліворуч.', palette:[[.65,.06],[.28,.37],[.45,.23],[.57,.33],[.78,.84]], details:[[.46,.29],[.49,.79],[.28,.42]]}
+    a_starry: {
+      get title() { return tr('Зоряна ніч','The Starry Night'); },
+      get by() { return tr('Вінсент ван Гог','Vincent van Gogh'); },
+      year:'1889',
+      get tip() { return tr('Бачиш, як небо закручується у хвилі?','See how the sky swirls like waves?'); },
+      palette:[[.92,.17],[.65,.27],[.5,.3],[.2,.52],[.72,.65]], details:[[.51,.33],[.84,.19],[.22,.58]]
+    },
+    a_sunflowers: {
+      get title() { return tr('Соняшники','Sunflowers'); },
+      get by() { return tr('Вінсент ван Гог','Vincent van Gogh'); },
+      year:'1888',
+      get tip() { return tr('Скільки відтінків жовтого ти бачиш?','How many shades of yellow can you see?'); },
+      palette:[[.09,.08],[.65,.44],[.36,.88],[.52,.28],[.28,.56]], details:[[.54,.41],[.5,.81],[.26,.28]]
+    },
+    a_pearl: {
+      get title() { return tr('Дівчина з перловою сережкою','Girl with a Pearl Earring'); },
+      get by() { return tr('Ян Вермер','Johannes Vermeer'); },
+      get year() { return tr('близько 1665','about 1665'); },
+      get tip() { return tr('Знайди білий відблиск на сережці.','Find the white glint on the pearl.'); },
+      palette:[[.07,.65],[.58,.29],[.38,.45],[.75,.25],[.58,.55]], details:[[.58,.54],[.55,.27],[.42,.4]]
+    },
+    a_mona: {
+      get title() { return tr('Мона Ліза','Mona Lisa'); },
+      get by() { return tr('Леонардо да Вінчі','Leonardo da Vinci'); },
+      get year() { return tr('бл. 1503–1519','about 1503–1519'); },
+      get tip() { return tr('Знайди звивисту дорогу ліворуч.','Find the winding road on the left.'); },
+      palette:[[.65,.06],[.28,.37],[.45,.23],[.57,.33],[.78,.84]], details:[[.46,.29],[.49,.79],[.28,.42]]
+    }
   };
   const ids = Object.keys(works);
   // Decode only on demand. The vector also serves as a fallback while decoding.
@@ -72,7 +96,7 @@ const MuseumPlay = (() => {
         word(c,a.title,W/2,yy,25,'#ffdc73','center',W-side-30);
         artist(c,a,yy+31,16,W-side-25);
       } else label(c,a,yy);
-      word(c,'Торкнися кольору на картині',W/2,yy+73,17,'#e4dbff','center',W-side-37);
+      word(c,tr('Торкнися кольору на картині','Tap a colour in the painting'),W/2,yy+73,17,'#e4dbff','center',W-side-37);
       c.restore();
       const close=xBtn(); close.tap=()=>{draw.menu=false; draw.qkey='';};
       draw.btns=[close]; drawX(c,close);
@@ -120,7 +144,7 @@ const MuseumPlay = (() => {
         const split=side ? Math.min(W*.45,H*1.3) : 0, left=side?split/2:W/2;
         const bottom=side ? H : head+available*(cols===2 ? .40 : .57);
         const d=Math.min(bottom-head-33,(side?split:W)*.72,370);
-        word(c,'З якої це картини?',left,head*.52,small?22:28,'#fff','center',side?split-24:W-140);
+        word(c,tr('З якої це картини?','Which painting?'),left,head*.52,small?22:28,'#fff','center',side?split-24:W-140);
         frame(c,im,left,(head+bottom)/2-4,d,d,gold,[...this.focus,.35+.13*this.misses.size]);
         const x0=split+8, y0=side?36:bottom+6;
         const cw=(W-x0-(side?72:8))/cols, ch=(H-y0-12)/(4/cols);
@@ -146,10 +170,15 @@ const MuseumPlay = (() => {
           const x=stacked?W/2:W/2+(j-.5)*cw, y=stacked?start+h*(.25+j*.5):start+h/2;
           const height=stacked?h/2:h;
           frame(c,j?this.mine:im,x,y-18,(stacked?W:cw)-30,height-54,j?'#b8a0ff':gold);
-          word(c,j?(this.own?'Твоя картина':'Розмальовка'):'Оригінал',x,y+height/2-14,small?16:19,'#fff','center',cw-6);
+          const caption=j ? (this.own ? tr('Твоя картина','Your painting') : tr('Розмальовка','Colouring page')) : tr('Оригінал','Original');
+          word(c,caption,x,y+height/2-14,small?16:19,'#fff','center',cw-6);
         }
         c.restore();
-        word(c,a.title,W/2,topLabel,small?23:30,'#ffdb6f','center',W-(small?115:140));
+        // A long title can use the space on the left of the close button.
+        const close=this.btns[0], right=close.x-close.r-4, size=small?23:30;
+        c.font='700 '+size+'px '+FONT;
+        const width=Math.min(right-10,c.measureText(a.title).width);
+        word(c,a.title,Math.min(W/2,right-width/2),topLabel,size,'#ffdb6f','center',right-10);
         artist(c,a,topLabel+32,small?16:19,W-(small?44:120));
         word(c,a.tip,W/2,bottom+(short?10:22),small?17:21,'#fff','center',W-26);
         const x=W/2,y=H-(short?36:46), b=short?47:58;

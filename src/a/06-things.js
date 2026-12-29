@@ -42,7 +42,7 @@ function thing(ctx, id, x, y, s, rot = 0, alpha = 1) {              // s = size 
   if (!cv) { cv = thingCache[key] = newCanvas(px, px); const c = cv.getContext('2d'); c.scale(px / 1000, px / 1000); drawPic(c, THING[id], 'ready'); }
   ctx.save(); ctx.globalAlpha *= alpha; ctx.translate(x, y); if (rot) ctx.rotate(rot); ctx.drawImage(cv, -s / 2, -s / 2, s, s); ctx.restore();
 }
-const FONT = '"Shantell","Comic Sans MS",system-ui,sans-serif';
+const FONT = '"Shantell","ShantellLatin","Comic Sans MS",system-ui,sans-serif';
 function word(ctx, s, x, y, size, col = '#fff', al = 'center', max) { ctx.font = `700 ${size}px ${FONT}`; ctx.textAlign = al; ctx.textBaseline = 'middle'; ctx.fillStyle = col; if (max) { const w = ctx.measureText(s).width; if (w > max) ctx.font = `700 ${size * max / w}px ${FONT}`; } ctx.fillText(s, x, y); }
 function rbox(ctx, x, y, w, h, r) { r = Math.min(r, w / 2, h / 2); ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 const disc = (ctx, x, y, r, f) => { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); if (f) { ctx.fillStyle = f; ctx.fill(); } };

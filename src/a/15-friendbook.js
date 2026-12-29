@@ -5,7 +5,7 @@ const FriendBook = (() => {
   function release() {
     free(spread?.cv); spread = null;
     if (job) { job.sh.free(); Box.release(job.id); job = null; }
-    for (const cv of cache.values()) free(cv);
+    for (const {cv} of cache.values()) free(cv);
     cache.clear();
   }
   function open(list, current, grown, onSelect, onClose) {
@@ -83,10 +83,9 @@ const FriendBook = (() => {
     const top = -47, h = caption ? 80 : 94;
     box(c, -47, top, 94, h, 5, dark ? NIGHT : wash(c, 0, top, 0, h, tint, hasWork ? '#fff' : '#fff8e8'));
     c.save(); c.clip(); c.drawImage(im, -h/2, top, h, h); c.restore();
-    if (caption) word(c, PICS[id].name, 0, 41, 11.8, '#644366', 'center', 90);
     if (active) heart(c, -44, -43, 12);
     if (flowers.has(id)) daisy(c, 43, -43, 15);
-    return cv;
+    return {cv, caption};
   }
 
   // Only the visible spread lives here. Fill one slot per frame. A long drawing
@@ -140,7 +139,7 @@ const FriendBook = (() => {
     const h = Math.min(room, cell*rows*1.16) + 112*u, w = leaves*Math.min(pw, cell*cols*1.25 + 44*u);
     return {u, w, h, y:(H-h)/2, leaves, rows, cols, cell, dx:(w/leaves-44*u)/cols, dy:(h-112*u)/rows};
   }
-  function paper(c, L) {
+  function paper(c, L, title) {
     const {u,w,h,y,leaves} = L, x = (W-w)/2;
     box(c, x-14*u, y-8*u, w+28*u, h+33*u, 28*u, '#210f423f');
     box(c, x-13*u, y-12*u, w+26*u, h+31*u, 27*u, '#55378a');
@@ -175,7 +174,7 @@ const FriendBook = (() => {
     }
     box(c,-a,-27,2*a,55,12,'#aa3b68'); box(c,-a,-30,2*a,54,12,wash(c,0,-30,0,54,'#ff89a0','#f2578d'));
     c.save(); c.setLineDash([3,4]); rbox(c,-a+4,-26,2*a-8,46,9); line(c,'#ffc7cf',1.45); c.restore();
-    word(c, 'Мої друзі', 0, -2, 30, '#fff', 'center', 2*a-24);
+    word(c, title, 0, -2, 30, '#fff', 'center', 2*a-24);
     c.restore();
     if (w > 522*u) {
       sprig(c, W/2+m+47*u, y+27*u, u);
@@ -221,14 +220,14 @@ const FriendBook = (() => {
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText((page+1)+' / '+count,W/2,cy);
     }
   }
-  function paintSpread(c, L) {
+  function paintSpread(c, L, title) {
     const {u,w,y,leaves,cols,rows,cell,dx,dy} = L;
     const each = rows*cols, per = each*leaves;
     const count = Math.max(1, Math.ceil(ids.length/per)), page = Math.floor(anchor/per);
     const from = page*per, end = Math.min(ids.length, from+per);
     const size = cell*.89, btns = [];
     c.save(); c.lineJoin = c.lineCap = 'round';
-    paper(c, L); nav(c, L, btns, page, count, per);
+    paper(c, L, title); nav(c, L, btns, page, count, per);
     loadOne(from, end, size);
     const n = Math.ceil((end-from)/leaves);
     for (let i=from; i<end; i++) {
@@ -237,8 +236,8 @@ const FriendBook = (() => {
       const row = Math.floor(j/cols), rowN = Math.min(cols, slots-row*cols);
       const x = W/2 + (leaf-(leaves-1)/2)*(w/leaves) + (j%cols-(rowN-1)/2)*dx;
       const cy = y+56*u + (row+.5+.5*(rows-Math.ceil(slots/cols)))*dy;
-      const im = cache.get(id);
-      if (!im) {
+      const portrait = cache.get(id);
+      if (!portrait) {
         const r = size*.042;
         for (let k=-1;k<=1;k++) disc(c,x+k*r*3,cy-r*Math.sin(T*6-k),r,['#f4a292','#efba4e','#83bec2'][1+k]);
         continue;
@@ -247,15 +246,22 @@ const FriendBook = (() => {
       const bounce = back((pageAge-index*.009)/.21);
       const s = size*1.25*k*(.78+.22*bounce);
       c.save(); c.translate(x,cy); c.rotate((rand(i+337)-.5)*.105);
-      c.drawImage(im,-s/2,-s/2,s,s); c.restore();
+      c.drawImage(portrait.cv,-s/2,-s/2,s,s);
+      // Keep names off the cached portraits so switching languages never replays a drawing.
+      if (portrait.caption) {
+        c.scale(s/132,s/132);
+        word(c, pictureName(id), 0, 41, 11.8, '#644366', 'center', 90);
+      }
+      c.restore();
       btns.push({id:'book:'+id,x,y:cy,w:size*1.09,h:size*1.09,r:size*.54,tap:()=>select(id)});
     }
     c.restore(); return btns;
   }
 
   function draw(c, dt) {
+    const title = tr('Мої друзі', 'My Friends');
     if (width !== W || height !== H) { release(); width=W; height=H; }
-    if (spread && spread.dpr !== DPR) { free(spread.cv); spread = null; }
+    if (spread && (spread.dpr !== DPR || spread.title !== title)) { free(spread.cv); spread = null; }
     pageAge += dt;
     c.save(); c.fillStyle = 'rgba(37,21,67,.52)'; c.fillRect(0,0,W,H); c.restore();
 
@@ -269,10 +275,10 @@ const FriendBook = (() => {
         const x = Math.round((W*DPR-w)/2), y = Math.round((L.y-16*L.u)*DPR);
         const cv = newCanvas(w,h), ink = cv.getContext('2d');
         ink.setTransform(DPR,0,0,DPR,-x,-y);
-        spread = {cv, x, y, dpr:DPR, btns:paintSpread(ink,L)};
+        spread = {cv, x, y, dpr:DPR, title, btns:paintSpread(ink,L,title)};
       }
     }
-    if (!spread || pressed) return paintSpread(c,layout());
+    if (!spread || pressed) return paintSpread(c,layout(),title);
     lay1(c,spread.cv,spread.x,spread.y); return spread.btns.slice();
   }
   return {open, draw, icon, free:release};

@@ -15,9 +15,9 @@ function shadeHex({h,s,l}) {
   }));
 }
 const shadeRows=[
-  { key:'l', label:'Яскравість', step:.02 },
-  { key:'s', label:'Насиченість', step:.03 },
-  { key:'h', label:'Тон', step:3/360 }
+  { key:'l', label:['Яскравість','Lightness'], step:.02 },
+  { key:'s', label:['Насиченість','Colour strength'], step:.03 },
+  { key:'h', label:['Тон','Hue'], step:3/360 }
 ];
 const shadeTools = {
   // A second tap is different from dragging the active colour onto the sheet.
@@ -159,7 +159,7 @@ const shadeTools = {
     const top=q.y+q.head, w=(q.right-q.left)/2;
     rbox(c,q.left,top,2*w,q.tab,15);c.fillStyle='#eee9fb';c.fill();
     rbox(c,q.left+(p.all?w:0)+3,top+3,w-6,q.tab-6,12);c.fillStyle='#7250ca';c.fill();
-    for(const [i,title] of ['Відтінки','Усі кольори'].entries())
+    for(const [i,title] of tr(['Відтінки','Усі кольори'],['Shades','All colours']).entries())
       word(c,title,q.left+w*(i+.5),top+q.tab/2,q.small?16:19,!!i===p.all?'#fff':'#573e8c','center',w-12);
     if(p.all)this.drawSpectrum(c,q);else this.drawShades(c,q);
     c.restore();
@@ -175,7 +175,7 @@ const shadeTools = {
     this.neighbours().forEach((v,i)=>this.shadeDisc(c,q.left+(i+.5)*q.step,q.swatchY,Math.min(q.step*.39,q.lane*.34,23),shadeHex(v)));
     shadeRows.forEach(({key,label},i)=>{
       const y=q.rowY(i), h=Math.min(24,q.lane*.34);
-      if(q.labels)word(c,label,q.cx,y-h/2-14,q.small?13:15,'#523785','center',q.b-q.a);
+      if(q.labels)word(c,tr(...label),q.cx,y-h/2-14,q.small?13:15,'#523785','center',q.b-q.a);
       const ramp=c.createLinearGradient(q.a,0,q.b,0);
       for(let j=0;j<=12;j++){
         const step=j/12;

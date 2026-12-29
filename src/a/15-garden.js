@@ -307,10 +307,10 @@ const Garden = (() => {
       add('sky',W-exit.x,exit.y,exit.r,()=>{moon=!moon; save(); Snd.pop(moon?2:7);});
       const titleW=Math.min(236,W-2*(W-exit.x+exit.r)-12);
       if (titleW>117) {
-        const size=Math.min(28,titleW*.145);
+        const title=tr('Сад друзів','Friends’ Garden'), size=Math.min(28,titleW*.145);
         c.save(); c.font='700 '+size+'px '+FONT; c.textAlign='center'; c.textBaseline='middle';
-        c.strokeStyle='#fffff5'; c.lineWidth=6; c.lineJoin='round'; c.strokeText('Сад друзів',x,exit.y);
-        c.fillStyle='#285958'; c.fillText('Сад друзів',x,exit.y); c.restore();
+        c.strokeStyle='#fffff5'; c.lineWidth=6; c.lineJoin='round'; c.strokeText(title,x,exit.y,titleW);
+        c.fillStyle='#285958'; c.fillText(title,x,exit.y,titleW); c.restore();
       }
       const left=x-this.spacing, right=x+this.spacing;
       FriendBook.icon(c,left,y,pressed===left+','+y?b*.93:b);

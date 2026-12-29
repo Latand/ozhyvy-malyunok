@@ -1,18 +1,18 @@
 /* The gallery: a column of sections on the left, an even grid of sheets on the right. */
 const SECT = [
-  { name: 'малюнки', bg: '#ffcb45', side: '#f7b21f', ink: '#7a4a00', ids: ['vuhastyk', 'm_kit', 'm_more', 'm_zay', 'm_pes', 'm_dim', 'm_pole', 'm_lys', 'm_ryb', 'm_cher', 'm_met', 'm_sova'], icon: 'vuhastyk', at: [500, 330, 1.45] },
-  { name: 'єдинороги', bg: '#c9b3ff', side: '#a98af0', ink: '#43208f', ids: ['u_kryla', 'u_maliuk', 'u_veselka', 'u_puhn', 'u_sonko', 'u_more', 'u_tanok', 'u_zyma', 'u_kit', 'u_kvity', 'u_solod', 'u_zirok'], icon: 'u_kvity', at: [480, 420, 1.1] },
-  { name: 'акулки', slug: 'sharks', bg: '#bce9ff', side: '#80c7eb', ink: '#283569', ids: ['sh_bunny', 'sh_family', 'sh_kiss', 'sh_star', 'sh_shell', 'sh_dream'], icon: 'sh_bunny', at: [495, 432, 1.36], samples: true },
-  { name: 'картини', slug: 'kartyny', bg: '#ffdfb1', side: '#f2b778', ink: '#753720', ids: ['p_river', 'p_magic', 'p_volley'], icon: 'p_river', at: [485, 295, 1.8], samples: true },
-  { name: 'музей', slug: 'museum', bg: '#b7d9ff', side: '#89b8f1', ink: '#18377e', ids: ['a_starry', 'a_sunflowers', 'a_pearl', 'a_mona'], icon: 'a_starry', at: [480, 414, 1.35], samples: true },
-  { name: 'звірята', bg: '#a8e07a', side: '#7fc552', ink: '#2c5a10', ids: ['z_panda', 'z_dyno', 'z_pingvin', 'z_lev', 'z_zhaba', 'z_izhak', 'z_vosm', 'z_zhyraf'], icon: 'z_panda', at: [430, 380, 1.4] },
-  { name: 'люди', bg: '#82e1dc', side: '#54c9c5', ink: '#064c54', ids: ['l_artist', 'l_space', 'l_dancer', 'l_football', 'l_pilot', 'l_doctor', 'l_chef', 'l_garden'], icon: 'l_artist', at: [485, 327, 1.4], samples: true },
-  { name: 'казка', bg: '#8fd0ff', side: '#5fb0ee', ink: '#0f4577', ids: ['f_drakon', 'f_rusalka', 'f_zamok', 'f_feya', 'f_prynts', 'f_hnom', 'f_lytsar', 'f_zhar'], icon: 'f_drakon', at: [480, 400, 1.3] },
-  { name: 'монстрики', bg: '#4fd3b6', side: '#2fb89a', ink: '#04503f', ids: ['k_puh', 'k_rog', 'k_zhel', 'k_try', 'k_kryl', 'k_dovg', 'k_top', 'k_hmar'], icon: 'k_kryl', at: [500, 470, 1.05] },
-  { name: 'машинки', bg: '#ffae7a', side: '#f58a4a', ink: '#7a2d00', ids: ['t_avto', 't_potyah', 't_litak', 't_traktor', 't_robot', 't_kulya'], icon: 't_avto', at: [500, 480, 1.05] },
-  { name: 'смаколики', bg: '#ffd0e4', side: '#fba6c9', ink: '#8a1f52', ids: ['s_moroz', 's_keks', 's_kavun', 's_polun', 's_kakao', 's_tort'], icon: 's_moroz', at: [500, 420, 1.15] },
-  { name: 'розмальовки', bg: '#ff93b4', side: '#f26f98', ink: '#7a1638', ids: ['r_kit', 'r_zay', 'r_obriy', 'r_lyal', 'r_vovk', 'r_pes', 'r_dim', 'r_ved', 'r_slon', 'r_yed', 'r_kyt', 'r_rak'], icon: 'r_ved', at: [500, 400, 1.2], half: 1 },
-  { name: 'темний екран', bg: '#2c2166', side: '#1c1448', ink: '#ffe88a', ids: ['n_1', 'n_zirka', 'n_obriy', 'n_2', 'n_3', 'n_misyats', 'n_4', 'n_5', 'n_6'], icon: 'n_zirka', at: [500, 480, .92] },
+  { name: 'малюнки', en: 'drawings', bg: '#ffcb45', side: '#f7b21f', ink: '#7a4a00', ids: ['vuhastyk', 'm_kit', 'm_more', 'm_zay', 'm_pes', 'm_dim', 'm_pole', 'm_lys', 'm_ryb', 'm_cher', 'm_met', 'm_sova'], icon: 'vuhastyk', at: [500, 330, 1.45] },
+  { name: 'єдинороги', en: 'unicorns', bg: '#c9b3ff', side: '#a98af0', ink: '#43208f', ids: ['u_kryla', 'u_maliuk', 'u_veselka', 'u_puhn', 'u_sonko', 'u_more', 'u_tanok', 'u_zyma', 'u_kit', 'u_kvity', 'u_solod', 'u_zirok'], icon: 'u_kvity', at: [480, 420, 1.1] },
+  { name: 'акулки', en: 'sharks', slug: 'sharks', bg: '#bce9ff', side: '#80c7eb', ink: '#283569', ids: ['sh_bunny', 'sh_family', 'sh_kiss', 'sh_star', 'sh_shell', 'sh_dream'], icon: 'sh_bunny', at: [495, 432, 1.36], samples: true },
+  { name: 'картини', en: 'paintings', slug: 'kartyny', bg: '#ffdfb1', side: '#f2b778', ink: '#753720', ids: ['p_river', 'p_magic', 'p_volley'], icon: 'p_river', at: [485, 295, 1.8], samples: true },
+  { name: 'музей', en: 'museum', slug: 'museum', bg: '#b7d9ff', side: '#89b8f1', ink: '#18377e', ids: ['a_starry', 'a_sunflowers', 'a_pearl', 'a_mona'], icon: 'a_starry', at: [480, 414, 1.35], samples: true },
+  { name: 'звірята', en: 'animals', bg: '#a8e07a', side: '#7fc552', ink: '#2c5a10', ids: ['z_panda', 'z_dyno', 'z_pingvin', 'z_lev', 'z_zhaba', 'z_izhak', 'z_vosm', 'z_zhyraf'], icon: 'z_panda', at: [430, 380, 1.4] },
+  { name: 'люди', en: 'people', bg: '#82e1dc', side: '#54c9c5', ink: '#064c54', ids: ['l_artist', 'l_space', 'l_dancer', 'l_football', 'l_pilot', 'l_doctor', 'l_chef', 'l_garden'], icon: 'l_artist', at: [485, 327, 1.4], samples: true },
+  { name: 'казка', en: 'fairy tales', bg: '#8fd0ff', side: '#5fb0ee', ink: '#0f4577', ids: ['f_drakon', 'f_rusalka', 'f_zamok', 'f_feya', 'f_prynts', 'f_hnom', 'f_lytsar', 'f_zhar'], icon: 'f_drakon', at: [480, 400, 1.3] },
+  { name: 'монстрики', en: 'monsters', bg: '#4fd3b6', side: '#2fb89a', ink: '#04503f', ids: ['k_puh', 'k_rog', 'k_zhel', 'k_try', 'k_kryl', 'k_dovg', 'k_top', 'k_hmar'], icon: 'k_kryl', at: [500, 470, 1.05] },
+  { name: 'машинки', en: 'vehicles', bg: '#ffae7a', side: '#f58a4a', ink: '#7a2d00', ids: ['t_avto', 't_potyah', 't_litak', 't_traktor', 't_robot', 't_kulya'], icon: 't_avto', at: [500, 480, 1.05] },
+  { name: 'смаколики', en: 'treats', bg: '#ffd0e4', side: '#fba6c9', ink: '#8a1f52', ids: ['s_moroz', 's_keks', 's_kavun', 's_polun', 's_kakao', 's_tort'], icon: 's_moroz', at: [500, 420, 1.15] },
+  { name: 'розмальовки', en: 'colouring', bg: '#ff93b4', side: '#f26f98', ink: '#7a1638', ids: ['r_kit', 'r_zay', 'r_obriy', 'r_lyal', 'r_vovk', 'r_pes', 'r_dim', 'r_ved', 'r_slon', 'r_yed', 'r_kyt', 'r_rak'], icon: 'r_ved', at: [500, 400, 1.2], half: 1 },
+  { name: 'темний екран', en: 'night sky', bg: '#2c2166', side: '#1c1448', ink: '#ffe88a', ids: ['n_1', 'n_zirka', 'n_obriy', 'n_2', 'n_3', 'n_misyats', 'n_4', 'n_5', 'n_6'], icon: 'n_zirka', at: [500, 480, .92] },
 ];
 const sectOf = id => SECT.findIndex(s => s.ids.includes(id));
 const PAPER = '#fffdf8', NIGHT = '#120c2b';
@@ -67,6 +67,7 @@ function coming(c, im, x, y, w, dark) { c.save(); c.globalAlpha *= .45; c.drawIm
 const Gallery = {
   sect: 0, sy: SECT.map(() => 0), v: 0, ty: 0, pics: {}, blink: 0,
   enter() { this.btns = []; this.t0 = T; this.v = 0; this.lastSection = -1; },
+  leave() { if (langControl) langControl.hidden = true; },
   forget(id) { for (const k in this.pics) if (k.startsWith(id + '|') || k.startsWith('-' + id + '|')) { free(this.pics[k]); delete this.pics[k]; } },
   /* High-DPI thumbnails of all sections can cost more than the page itself.
      Retain the current section and its icons, drop the other canvases and decoded points. */
@@ -158,15 +159,26 @@ const Gallery = {
   still() {
     if (this.v || this.drag || this.col || this.tabsPending) return ''; const L = this.lay(), s = this.sect, y = this.sy[s]; if (y < 0 || y > L.max) return ''; let first = -1;
     for (let i = 0; i < L.S.ids.length; i++) { const id = L.S.ids[i]; if (first < 0 && !Box.has(id)) first = i; const r = this.rect(i, L); if (scr === Gallery && r.y <= H && r.y + r.h >= 0 && !this.pics[id + '|' + Math.round(r.w * DPR)]) return ''; }
-    return [s, y, this.ty, pressed, this.press, this.ptab, first, T % 2.6 < .16, W, H, DPR].join();
+    return [language, s, y, this.ty, pressed, this.press, this.ptab, first, T % 2.6 < .16, W, H, DPR].join();
   },
   draw(c, dt) {
     const L = this.lay(), S = L.S, s = this.sect; this.trim(s);
     if (!this.drag) { this.sy[s] += this.v * dt; this.v *= Math.exp(-dt * 3.2); if (Math.abs(this.v) < 4) this.v = 0; const g = clamp(this.sy[s], 0, L.max); if (g !== this.sy[s]) { this.sy[s] += (g - this.sy[s]) * Math.min(1, dt * 14); this.v *= .7; if (Math.abs(g - this.sy[s]) < .5) this.sy[s] = g; } }
     c.fillStyle = S.bg; c.fillRect(0, 0, W, H);
     const size=W<600?45:54, by=L.top/2-this.sy[s], bx=W-size*.5-12;
-    word(c, S.name, L.x0 + (L.aw-size-12)/2, by+3, W<600?27:38, S.ink, 'center',L.aw-size-36);
-    if (scr===Gallery) this.btns=by>0 ? [Garden.button(c,null,bx,by,size)] : [];
+    const badge=L.aw<240?44:W<600?68:82, lx=L.x0+12+badge/2;
+    const left=lx+badge/2+6, right=bx-size/2-6;
+    word(c,tr(S.name,S.en),(left+right)/2,by+3,W<600?27:38,S.ink,'center',right-left);
+    const lang=languageButton(c,lx,by,badge);
+    if (scr===Gallery) {
+      this.btns=by>0 ? [Garden.button(c,null,bx,by,size),lang] : [];
+      if (langControl) {
+        langControl.hidden=by<=0;
+        langControl.style.left=(lx-badge/2)+'px';
+        langControl.style.top=(by-lang.h/2)+'px';
+        langControl.style.width=badge+'px';
+      }
+    }
     const first = S.ids.findIndex(id => !Box.has(id)), px = Math.round(L.w * DPR);
     const renderedPreview = this.prepare(L,px);
     S.ids.forEach((id, i) => {
@@ -184,7 +196,7 @@ const Gallery = {
       const flower=Garden.flowers.get(id);
       if(flower) Garden.mark(c,r.w*.87,r.w*.13,Math.min(48,r.w*.22),flower.color);
       const work=MuseumPlay.works[id];
-      word(c, PICS[id].name, r.w/2, r.w+(r.h-r.w)*(work ? .22 : .36), W<600?17:21, dark?'#ffe88a':'#4a3a63','center',r.w-14);
+      word(c, pictureName(id), r.w/2, r.w+(r.h-r.w)*(work ? .22 : .36), W<600?17:21, dark?'#ffe88a':'#4a3a63','center',r.w-14);
       if(work)word(c,work.by,r.w/2,r.w+(r.h-r.w)*.66,W<600?13:16,'#665687','center',r.w-12);
       c.restore();
     });
@@ -215,7 +227,7 @@ const Gallery = {
         if (!this.pics[key]) this.tabsPending = true;
       }
       c.drawImage(this.pics[key] || this.pics[draft], -b.r, -b.r, b.r * 2, b.r * 2); c.restore();
-      if (b.f) { const p = b.compact ? [q.name] : q.name.split(' '); p.forEach((v, j) => word(c, v, b.x, b.y + b.r * 1.12 + (b.compact ? 11 : 19) + j * b.f * 1.1, b.f, S.dark || modeOf(S.icon) === 'dark' ? '#fff' : S.ink, 'center', L.x0 - 6)); }
+      if (b.f) { const name = tr(q.name,q.en), p = b.compact ? [name] : name.split(' '); p.forEach((v, j) => word(c, v, b.x, b.y + b.r * 1.12 + (b.compact ? 11 : 19) + j * b.f * 1.1, b.f, S.dark || modeOf(S.icon) === 'dark' ? '#fff' : S.ink, 'center', L.x0 - 6)); }
     });
   },
   down(p) {
@@ -265,7 +277,7 @@ const Chooser = {
     const id = this.id, dark = modeOf(id) === 'dark', x = f.x + (Q.x - f.x) * a, y = f.y + (Q.y - f.y) * a, s = f.w + (Q.s - f.w) * a;
     rbox(c, x, y, s, s, 24); c.fillStyle = dark ? NIGHT : PAPER; c.fill(); if (!this.pic || this.stale || this.pw !== Q.s) { this.stale = false; const q = Views.pic(id, Math.round(Math.min(Q.s, 520) * DPR), true); if (q) { this.pw = Q.s; free(this.pic); this.pic = q; } } if (this.pic) c.drawImage(this.pic, x, y, s, s); else { const g = Object.keys(Gallery.pics).find(k => k.startsWith(id + '|')) || Object.keys(Gallery.pics).find(k => k.startsWith('-' + id + '|')); if (!g) Gallery.pics['-' + id + '|300'] = sheetPic(id, 300, false, true); else if (g[0] !== '-') c.drawImage(Gallery.pics[g], x, y, s, s); else coming(c, Gallery.pics[g], x, y, s, dark); }
     const tools = ['joy', 'pen', 'brush'];
-    const captions = { joy: 'грати', pen: this.painted ? 'обвести знову' : 'обвести', brush: 'розфарбувати' };
+    const captions = { joy: tr('грати','play'), pen: this.painted ? tr('обвести знову','trace again') : tr('обвести','trace'), brush: tr('розфарбувати','colour in') };
     this.btns = Q.B.map(([x,y], i) => ({ x, y, r: Q.b/2 + 3, id: tools[i], off: T-this.t0 < .16,
       tap: () => i ? Draw.open(id, tools[i] === 'brush', tools[i] === 'pen') : playIt(id) }));
     this.btns.forEach((b, i) => {

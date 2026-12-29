@@ -1,8 +1,10 @@
-<h1 align="center">Ozhyvy malyunok (Bring the drawing to life)</h1>
+<h1 align="center">Bring Your Drawing to Life</h1>
 
-<p align="center">A drawing game for young children, in Ukrainian: trace the outline and the drawing comes alive.</p>
+<p align="center">A drawing game for young children in English and Ukrainian. Trace the outline and your drawing comes alive.</p>
 
-<p align="center"><a href="https://latand.github.io/ozhyvy-malyunok/"><b>▶ Play in the browser</b></a> · <a href="README.md">Українська</a> · <b>English</b></p>
+<p align="center"><a href="https://latand.github.io/ozhyvy-malyunok/?lang=en"><b>▶ Play in English</b></a> · <a href="https://latand.github.io/ozhyvy-malyunok/?lang=uk">Грати українською</a> · <a href="README.md">Українська</a> · <b>English</b></p>
+
+Tap **EN** or **УКР** at the top of the gallery to change languages. The browser remembers your choice. You can keep drawing and tending your garden in either language.
 
 <p align="center">
 <img src="docs/galereya.webp" alt="The gallery with some finished drawings" width="400">
@@ -12,7 +14,7 @@
 <img src="docs/horyzont.webp" alt="The horizon with a field, a windmill and a setting sun" width="400">
 </p>
 
-## [Friends’ Garden](https://latand.github.io/ozhyvy-malyunok/#garden)
+## [Friends’ Garden](https://latand.github.io/ozhyvy-malyunok/?lang=en#garden)
 
 Tap the flower in the gallery or on a picture. Pet your friend, offer an apple, then plant the seed. The flower takes the colour of your last stroke. Tap it to call the friend back. The little book opens a stamp album. Tap the sun to see the garden light up at night.
 
@@ -24,17 +26,17 @@ In the snack game, tap or swipe through treats. Friends join you at 3, 6 and 10 
 
 - **Drawings.** 12 pictures to trace with a finger, from a kitten and a house to a horizon with the sea and one with a field.
 - **Unicorns.** 12 different ones: winged, baby, shaggy, sea, ballerina, winter, starry and more.
-- [**Little sharks**](https://latand.github.io/ozhyvy-malyunok/#sharks). Six pictures including a shark pup with a stuffed bunny and a family in a hammock. Tap or swipe through the bubbles to light up the underwater garland.
-- [**Paintings**](https://latand.github.io/ozhyvy-malyunok/#kartyny). Find five stars in a portrait, paint a rainbow with a unicorn or play beach volleyball.
-- [**Museum**](https://latand.github.io/ozhyvy-malyunok/#museum). Explore Van Gogh, Vermeer and Leonardo da Vinci. Tap the eye to sample colours from an original, then try matching a detail to the painting.
+- [**Little sharks**](https://latand.github.io/ozhyvy-malyunok/?lang=en#sharks). Six pictures including a shark pup with a stuffed bunny and a family in a hammock. Tap or swipe through the bubbles to light up the underwater garland.
+- [**Paintings**](https://latand.github.io/ozhyvy-malyunok/?lang=en#kartyny). Find five stars in a portrait, paint a rainbow with a unicorn or play beach volleyball.
+- [**Museum**](https://latand.github.io/ozhyvy-malyunok/?lang=en#museum). Explore Van Gogh, Vermeer and Leonardo da Vinci. Tap the eye to sample colours from an original, then try matching a detail to the painting.
 - **Animals.** Panda, dinosaur, penguin, lion cub, frog, hedgehog, octopus, giraffe.
 - **People.** Artist, astronaut, ballerina, footballer, pilot, doctor, chef and gardener.
-- **Fairy tale.** Baby dragon, mermaid, castle, fairy, princess, gnome, knight, firebird.
+- **Fairy tales.** Baby dragon, mermaid, castle, fairy, princess, gnome, knight, firebird.
 - **Vehicles.** Car, steam engine, plane, tractor, robot, balloon.
 - **Treats.** Ice cream, cupcake, watermelon, strawberry, cocoa, cake.
 - **Monsters.** 8 friendly ones.
 - **Colouring pages.** 12 black and white pictures; paint stays inside the lines.
-- **Dark sheet.** 9 pictures drawn with trails of stars, hearts and snowflakes.
+- **Night sky.** 9 pictures drawn with trails of stars, hearts and snowflakes.
 
 ## Drawing and colouring
 
@@ -56,7 +58,7 @@ All 102 pictures across 13 sections offer the same three choices. Tap the joysti
 
 ### Patterns and outlines
 
-Tap the **heart and star button next to the bucket**. Choose a pattern and colour, then paint by hand or use the bucket to fill a whole region. The button shows your current pattern. Choose **Без узору** or tap any regular brush to leave pattern mode.
+Tap the **heart and star button next to the bucket**. Choose a pattern and colour, then paint by hand or use the bucket to fill a whole region. The button shows your current pattern. Choose **Plain** or tap any regular brush to leave pattern mode.
 
 The brush and eraser stay inside the area where you first touched the page. If you cross its outline, painting resumes when you come back. Lift your finger and start another stroke to switch regions.
 

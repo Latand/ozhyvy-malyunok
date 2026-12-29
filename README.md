@@ -1,8 +1,10 @@
 <h1 align="center">Оживи малюнок</h1>
 
-<p align="center">Гра-малювалка українською для дітей: обведи контур, і малюнок оживе.</p>
+<p align="center">Гра для дітей українською та англійською. Обведи контур, і малюнок оживе.</p>
 
-<p align="center"><a href="https://latand.github.io/ozhyvy-malyunok/"><b>▶ Грати у браузері</b></a> · <b>Українська</b> · <a href="README.en.md">English</a></p>
+<p align="center"><a href="https://latand.github.io/ozhyvy-malyunok/"><b>▶ Грати у браузері</b></a> · <a href="https://latand.github.io/ozhyvy-malyunok/?lang=en">Play in English</a> · <b>Українська</b> · <a href="README.en.md">English</a></p>
+
+Змінити мову можна кнопкою **EN** або **УКР** угорі галереї. Браузер запам’ятовує вибір. Усі малюнки й сад спільні для обох мов.
 
 <p align="center">
 <img src="docs/galereya.webp" alt="Галерея малюнків: частину вже намальовано" width="400">

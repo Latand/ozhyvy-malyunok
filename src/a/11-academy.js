@@ -1,5 +1,4 @@
 /* The lesson changes what is visible. Coverage and saved pen positions stay independent of hints. */
-const lessonNames = ['Обведи', 'За рисками', 'За точками', 'Змалюй', 'Пригадай', 'Розфарбуй'];
 const ownLesson = ops => {
   for (let i = ops.length - 1; i >= 0; i--) {
     const o = ops[i];
@@ -52,6 +51,10 @@ const lessonTools = {
     }
   },
   guideChoices(c) {
+    const lessonNames = tr(
+      ['Обведи', 'За рисками', 'За точками', 'Змалюй', 'Пригадай', 'Розфарбуй'],
+      ['Trace', 'Dashes', 'Join the dots', 'Copy', 'Memory', 'Colour in']
+    );
     const wide = H < 390 && W > 490, cols = wide ? 3 : W < 530 ? 2 : 3;
     const rows = 6/cols, gap = 9, top = wide ? 41 : 57;
     const w = Math.min(600, W-22), cell = (w-28-gap*(cols-1))/cols;
@@ -59,7 +62,7 @@ const lessonTools = {
     const high = (h-top-8)/rows - gap, x = (W-w)/2, y = (H-h)/2;
     c.save(); c.fillStyle = 'rgba(40,23,72,.68)'; c.fillRect(0,0,W,H);
     rbox(c,x,y,w,h,23); c.fillStyle = '#fffdf8'; c.fill();
-    word(c,'Як малюємо?',W/2,y+top/2,wide ? 20 : 25,'#482681','center',w-106);
+    word(c,tr('Як малюємо?','How shall we draw?'),W/2,y+top/2,wide ? 20 : 25,'#482681','center',w-106);
     const close = { x:x+w-27, y:y+top/2, r:21, id:'x', q:1, tap:()=>{ this.menu=false; this.qkey=''; } };
     roundBtn(c,close.x,close.y,35,'x',false); this.btns=[close];
     for (let i=0; i<6; i++) {

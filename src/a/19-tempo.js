@@ -43,13 +43,28 @@ const Tempo = {
 /* The address with #lag: the game as always, and after a minute of drawing a list on the screen of what was slow here. It changes nothing, keeps nothing and sends nothing: the list is only on the screen. */
 const Lag = {
   on: false, now: null, last: 0, F: [], n: 0, played: 0, slow: [], big: [0, 0, 0], pts: [], at: 0,
+  // Keep timings under stable keys so switching language also updates past frames.
+  labels: {
+    move:['рух','move'], lift:['кінець мазка','end stroke'], start:['початок мазка','start stroke'],
+    undo:['назад','undo'], lay:['відкриття картинки','open picture'], palette:['кольори','colours'],
+    guides:['контур','outline'], sheet:['аркуш','sheet'], flush:['збереження','save'],
+    inside:['фарба','paint'], shoot:["пам'ять для «назад»",'undo snapshot'], play:['старі мазки','replay strokes'],
+    menu:['меню або сцена','menu or scene'], part:['частина екрана','partial screen'], full:['весь екран','full screen']
+  },
   start() {
-    this.on = true; const wrap = (o, k, name) => { const f = o[k]; o[k] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const d = performance.now() - t, q = Lag.w; q[name] = (q[name] || 0) + d; } }; };
-    this.w = {}; for (const [k, n] of [['move', 'рух'], ['lift', 'кінець мазка'], ['start', 'початок мазка'], ['undo', 'назад'], ['lay', 'відкриття картинки'], ['palette', 'кольори'], ['guides', 'контур'], ['sheet', 'аркуш']]) wrap(Draw, k, n);
-    wrap(Box, 'flush', 'збереження'); wrap(Sheet.prototype, 'inside', 'фарба'); wrap(Sheet.prototype, 'shoot', 'пам\'ять для «назад»'); wrap(Sheet.prototype, 'play', 'старі мазки');
+    this.on = true; const wrap = (o, k) => { const f = o[k]; o[k] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const d = performance.now() - t, q = Lag.w; q[k] = (q[k] || 0) + d; } }; };
+    this.w = {}; for (const k of ['move','lift','start','undo','lay','palette','guides','sheet']) wrap(Draw, k);
+    wrap(Box, 'flush'); for (const k of ['inside','shoot','play']) wrap(Sheet.prototype, k);
     const mv = Draw.move; Draw.move = function (p, a) { Lag.ev = (Lag.ev || 0) + 1; Lag.pt = (Lag.pt || 0) + (a ? a.length : 1); return mv.call(this, p, a); };
-    const fr = frame; frame = ms => { const t = performance.now(); fr(ms); Lag.js = performance.now() - t; Lag.kind = scr !== Draw ? 'меню або сцена' : Draw.part ? 'частина екрана' : 'весь екран'; Lag.did = 1; };
-    const tick = ms => { Lag.see(ms); self.requestAnimationFrame(tick); }; self.requestAnimationFrame(tick); this.show('Записую, що гальмує. Малюй як завжди, список з\'явиться за хвилину малювання.');
+    const fr = frame; frame = ms => { const t = performance.now(); fr(ms); Lag.js = performance.now() - t; Lag.kind = scr !== Draw ? 'menu' : Draw.part ? 'part' : 'full'; Lag.did = 1; };
+    const tick = ms => { Lag.see(ms); self.requestAnimationFrame(tick); }; self.requestAnimationFrame(tick); this.refresh();
+  },
+  refresh() {
+    this.lang = tr('uk','en');
+    this.show(this.played > 60000 ? this.text() : tr(
+      "Записую, що гальмує. Малюй як завжди, список з'явиться за хвилину малювання.",
+      'Keep drawing as usual. After a minute, you’ll see what’s slowing things down.'
+    ));
   },
   see(ms) {
     const d = ms - this.last; this.last = ms; const w = this.w, act = scr === Draw && (Draw.act || T - Draw.touched < 2); this.w = {};
@@ -57,20 +72,40 @@ const Lag = {
       if (act) { this.played += d; this.n++; this.big[d > 100 ? 2 : d > 50 ? 1 : d > 25 ? 0 : 3]++; if (this.pt) this.pts.push(this.pt); }
       if (d > 25) { this.slow.push({ d, js: this.js || 0, k: this.kind, w, pt: this.pt || 0, ev: this.ev || 0, br: scr === Draw ? BRUSHES[Draw.br] : '', a: act, n: scr === Draw && Draw.sh ? Draw.sh.ops.length : 0, s: Math.round(this.played / 1000) }); if (this.slow.length > 400) { this.slow.sort((a, b) => b.d - a.d); this.slow.length = 200; } }
     }
-    this.pt = this.ev = 0; this.js = 0; if (this.played > 60000 && ms - this.at > 10000) { this.at = ms; this.show(this.text()); }
+    this.pt = this.ev = 0; this.js = 0; if (this.lang !== tr('uk','en') || this.played > 60000 && ms - this.at > 10000) { this.at = ms; this.refresh(); }
   },
   /* what draws here: the graphics card or the processor */
   card() {
-    if (this.gpu) return this.gpu; let v = 'невідомо'; try { const g = newCanvas(8, 8).getContext('webgl'), e = g && g.getExtension('WEBGL_debug_renderer_info'); v = g ? String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : 'WebGL немає'; } catch (e) { /* unknown */ }
-    let t = 0; try { const a = newCanvas(1600, 1000), b = newCanvas(1600, 1000), x = a.getContext('2d'), y = b.getContext('2d'); y.fillStyle = 'rgba(200,80,90,.5)'; y.fillRect(0, 0, 1600, 1000); const t0 = performance.now(); for (let i = 0; i < 30; i++) x.drawImage(b, 0, 0); x.getImageData(0, 0, 1, 1); t = (performance.now() - t0) / 30; free(a, b); } catch (e) { /* no figure */ }
-    return this.gpu = `${/swiftshader|llvmpipe|software|softpipe|basic render/i.test(v) ? 'ПРОЦЕСОР (без відеокарти)' : /немає|невідомо/.test(v) ? 'не видно, чим' : 'відеокарта'}: ${v.slice(0, 70)}; аркуш на аркуш ${t.toFixed(1)} мс`;
+    if (!this.gpu) {
+      let v; try { const g = newCanvas(8, 8).getContext('webgl'), e = g && g.getExtension('WEBGL_debug_renderer_info'); v = g ? String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)) : null; } catch (e) { /* unknown */ }
+      let t = 0; try { const a = newCanvas(1600, 1000), b = newCanvas(1600, 1000), x = a.getContext('2d'), y = b.getContext('2d'); y.fillStyle = 'rgba(200,80,90,.5)'; y.fillRect(0, 0, 1600, 1000); const t0 = performance.now(); for (let i = 0; i < 30; i++) x.drawImage(b, 0, 0); x.getImageData(0, 0, 1, 1); t = (performance.now() - t0) / 30; free(a, b); } catch (e) { /* no figure */ }
+      this.gpu = {v, t};
+    }
+    const {v, t} = this.gpu;
+    const name = v === undefined ? tr('невідомо','no details') : v === null ? tr('WebGL немає','no WebGL') : v.slice(0,70);
+    const type = !v ? tr('не видно, чим','undetected') : /swiftshader|llvmpipe|software|softpipe|basic render/i.test(v)
+      ? tr('ПРОЦЕСОР (без відеокарти)','CPU (no GPU)') : tr('відеокарта','GPU');
+    return `${type}: ${name}; ${tr('аркуш на аркуш','sheet copy')} ${t.toFixed(1)} ${tr('мс','ms')}`;
   },
   text() {
     const ua = navigator.userAgent, m = /(Firefox|Edg|OPR|Chrome|Version)\/([\d.]+)/.exec(ua.replace(/Chrome(?=.*(Edg|OPR))/, 'x')) || [], p = this.pts.slice().sort((a, b) => a - b), top = this.slow.slice().sort((a, b) => b.d - a.d).slice(0, 12), sum = {}; for (const q of this.slow) if (q.a) for (const k in q.w) sum[k] = (sum[k] || 0) + q.w[k];
-    const mem = performance.memory ? `, пам'ять ${Math.round(performance.memory.usedJSHeapSize / 1048576)} МБ` : '';
-    return ['ЩО ГАЛЬМУЄ (зроби знімок екрана)', `${m[1] === 'Version' ? 'Safari' : m[1]} ${(m[2] || '').split('.')[0]}, ${/Linux/.test(ua) ? 'Linux' : /Mac/.test(ua) ? 'Mac' : /Win/.test(ua) ? 'Windows' : 'інше'}, вікно ${W}x${H}, щільність ${self.devicePixelRatio}, у грі ${DPR}${mem}`, `Малює ${this.card()}`,
-      `Кадрів під час малювання ${this.n}: повільних ${this.big[0]} (25-50 мс), ${this.big[1]} (50-100), ${this.big[2]} (понад 100)`, `Точок за кадр: звичайно ${p[p.length >> 1] || 0}, найбільше ${p[p.length - 1] || 0}`, 'Найповільніші кадри, мс (усього / код):',
-      ...top.map(q => `${q.d.toFixed(0)} / ${q.js.toFixed(0)}  ${q.k}${q.a ? '' : ', без малювання'}, ${q.br}, точок ${q.pt}, мазків ${q.n}; ${Object.entries(q.w).sort((a, b) => b[1] - a[1]).slice(0, 3).filter(v => v[1] > .5).map(v => v[0] + ' ' + v[1].toFixed(0)).join(', ') || 'сам браузер'}`), 'Разом у повільних кадрах: ' + (Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 5).map(v => v[0] + ' ' + v[1].toFixed(0)).join(', ') || 'код майже нічого')].join('\n');
+    const label = k => tr(...this.labels[k]);
+    const times = (w, n, min = -1) => Object.entries(w).sort((a,b) => b[1]-a[1]).slice(0,n)
+      .filter(v => v[1] > min).map(([k,t]) => label(k) + ' ' + t.toFixed(0)).join(', ');
+    const mem = performance.memory ? `, ${tr("пам'ять",'memory')} ${Math.round(performance.memory.usedJSHeapSize / 1048576)} ${tr('МБ','MB')}` : '';
+    const os = /Linux/.test(ua) ? 'Linux' : /Mac/.test(ua) ? 'Mac' : /Win/.test(ua) ? 'Windows' : tr('інше','other');
+    return [
+      tr('ЩО ГАЛЬМУЄ (зроби знімок екрана)','WHAT’S SLOW (take a screenshot)'),
+      `${m[1] === 'Version' ? 'Safari' : m[1]} ${(m[2] || '').split('.')[0]}, ${os}, ${tr('вікно','window')} ${W}x${H}, ${tr('щільність','pixel ratio')} ${self.devicePixelRatio}, ${tr('у грі','in game')} ${DPR}${mem}`,
+      `${tr('Малює','Renderer')} ${this.card()}`,
+      tr(`Кадрів під час малювання ${this.n}: повільних ${this.big[0]} (25-50 мс), ${this.big[1]} (50-100), ${this.big[2]} (понад 100)`,
+         `Frames while drawing ${this.n}: slow ${this.big[0]} (25-50 ms), ${this.big[1]} (50-100), ${this.big[2]} (over 100)`),
+      tr(`Точок за кадр: звичайно ${p[p.length >> 1] || 0}, найбільше ${p[p.length - 1] || 0}`,
+         `Points per frame: median ${p[p.length >> 1] || 0}, maximum ${p[p.length - 1] || 0}`),
+      tr('Найповільніші кадри, мс (усього / код):','Slowest frames, ms (total / code):'),
+      ...top.map(q => `${q.d.toFixed(0)} / ${q.js.toFixed(0)}  ${label(q.k || 'menu')}${q.a ? '' : tr(', без малювання',', idle')}, ${q.br}, ${tr('точок','points')} ${q.pt}, ${tr('мазків','strokes')} ${q.n}; ${times(q.w,3,.5) || tr('сам браузер','browser only')}`),
+      tr('Разом у повільних кадрах: ','Totals for slow frames: ') + (times(sum,5) || tr('код майже нічого','minimal time in code'))
+    ].join('\n');
   },
   show(v) { let e = document.getElementById('lag'); if (!e) { e = document.createElement('pre'); e.id = 'lag'; e.style.cssText = 'position:fixed;right:90px;top:0;margin:0;padding:6px 10px;max-width:70%;white-space:pre-wrap;background:rgba(255,255,255,.88);color:#222;font:12px/1.4 monospace;pointer-events:none;z-index:9;border-radius:0 0 10px 10px'; document.body.appendChild(e); } e.textContent = v; },
 };
