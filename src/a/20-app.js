@@ -58,7 +58,7 @@ function start(keep) {
   Draw.recall(); main = document.getElementById('game'); ctx = main.getContext('2d'); fit(); if (!test) { Box.load(); Views.open(); } Box.changed = id => Gallery.forget(id);
   const section = SECT.findIndex(s => s.slug && s.slug === hash[0]); if (section >= 0) Gallery.sect = section;
   if (keep && keep.sect >= 0) Gallery.sect = keep.sect % SECT.length; go(Gallery); if (keep && keep.draw && PICS[keep.draw]) { Draw.id = keep.draw; go(Draw); }
-  const [h, more] = hash; if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (test) { Tempo.many = more !== 'tempo'; Tempo.full = more === 'menu'; Tempo.dpr = more === 'many2' ? 2 : 0; Tempo.start(); } } if (hash.includes('lag')) Lag.start();      // address#m_zay opens the bunny
+  const [h, more] = hash; if (h==='garden') Garden.open(); if (PICS[h]) { Gallery.sect = sectOf(h); Draw.id = h; go(Draw); if (test) { Tempo.many = more !== 'tempo'; Tempo.full = more === 'menu'; Tempo.dpr = more === 'many2' ? 2 : 0; Tempo.start(); } } if (hash.includes('lag')) Lag.start();      // address#m_zay opens the bunny
   main.addEventListener('pointerdown', down); main.addEventListener('pointermove', move); main.addEventListener('pointerup', up); main.addEventListener('pointercancel', lost); main.addEventListener('lostpointercapture', lost);
   main.addEventListener('wheel', e => { e.preventDefault(); if (scr === Gallery) Gallery.wheel(e.deltaY, pos(e).x);
     else if (scr === Draw && !Draw.act && !Draw.menu && !Draw.pan && !Draw.sh.todo && !Draw.late && Draw.onPaper(pos(e))) {

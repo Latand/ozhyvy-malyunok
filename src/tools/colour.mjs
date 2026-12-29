@@ -16,7 +16,7 @@ const gesture = () => {
 };
 const choose = name => {
   G.Chooser.open(id); g.step(560);
-  assert.deepEqual(G.scr.btns.map(b=>b.id), ['joy','pen','brush']);
+  assert.deepEqual(G.scr.btns.map(b=>b.id), ['joy','pen','brush','garden']);
   tap(name);
 };
 
@@ -80,7 +80,7 @@ tap('brush'); assert.equal(D.stage,2); assert.deepEqual(D.sh.ops[0].p,raw);
 tap('undo'); assert.equal(D.stage,0); assert.deepEqual(D.sh.ops[0].p,raw);
 tap('redo'); assert.equal(D.stage,2);
 G.Chooser.open('r_kyt'); g.step(520);
-assert.deepEqual(G.scr.btns.map(b=>b.id),['joy','pen','brush']);
+assert.deepEqual(G.scr.btns.map(b=>b.id),['joy','pen','brush','garden']);
 tap('brush'); assert.equal(D.stage,2); tap('bucket');
 g.tap(...spot(D.big())); assert.ok(D.sh.ops.at(-1).v2);
 tap('joy'); assert.notEqual(G.scr,D);

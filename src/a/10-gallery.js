@@ -158,13 +158,15 @@ const Gallery = {
   still() {
     if (this.v || this.drag || this.col || this.tabsPending) return ''; const L = this.lay(), s = this.sect, y = this.sy[s]; if (y < 0 || y > L.max) return ''; let first = -1;
     for (let i = 0; i < L.S.ids.length; i++) { const id = L.S.ids[i]; if (first < 0 && !Box.has(id)) first = i; const r = this.rect(i, L); if (scr === Gallery && r.y <= H && r.y + r.h >= 0 && !this.pics[id + '|' + Math.round(r.w * DPR)]) return ''; }
-    return [s, y, this.ty, this.press, this.ptab, first, T % 2.6 < .16, W, H, DPR].join();
+    return [s, y, this.ty, pressed, this.press, this.ptab, first, T % 2.6 < .16, W, H, DPR].join();
   },
   draw(c, dt) {
     const L = this.lay(), S = L.S, s = this.sect; this.trim(s);
     if (!this.drag) { this.sy[s] += this.v * dt; this.v *= Math.exp(-dt * 3.2); if (Math.abs(this.v) < 4) this.v = 0; const g = clamp(this.sy[s], 0, L.max); if (g !== this.sy[s]) { this.sy[s] += (g - this.sy[s]) * Math.min(1, dt * 14); this.v *= .7; if (Math.abs(g - this.sy[s]) < .5) this.sy[s] = g; } }
     c.fillStyle = S.bg; c.fillRect(0, 0, W, H);
-    word(c, S.name, L.x0 + L.aw / 2, L.top / 2 + 4 - this.sy[s], W < 600 ? 27 : 38, S.ink);
+    const size=W<600?45:54, by=L.top/2-this.sy[s], bx=W-size*.5-12;
+    word(c, S.name, L.x0 + (L.aw-size-12)/2, by+3, W<600?27:38, S.ink, 'center',L.aw-size-36);
+    if (scr===Gallery) this.btns=by>0 ? [Garden.button(c,null,bx,by,size)] : [];
     const first = S.ids.findIndex(id => !Box.has(id)), px = Math.round(L.w * DPR);
     const renderedPreview = this.prepare(L,px);
     S.ids.forEach((id, i) => {
@@ -179,6 +181,8 @@ const Gallery = {
       if (this.pics[key] || !Box.has(id)) c.drawImage(this.pics[key] || this.pics['-'+key], 0, 0, r.w, r.w);
       else coming(c, this.pics['-'+key], 0, 0, r.w, dark);
       if (i === first && this.pics[key] && T % 2.6 < .16) { c.save(); c.scale(r.w / 1040, r.w / 1040); c.translate(20, 20); const m = PICS[id].eyes || []; c.fillStyle = dark ? NIGHT : PAPER; m.forEach(e => disc(c, e.x, e.y, e.r * 1.2, c.fillStyle)); drawEyes(c, PICS[id], { blink: 1, glow: 0 }); c.restore(); }
+      const flower=Garden.flowers.get(id);
+      if(flower) Garden.mark(c,r.w*.87,r.w*.13,Math.min(48,r.w*.22),flower.color);
       const work=MuseumPlay.works[id];
       word(c, PICS[id].name, r.w/2, r.w+(r.h-r.w)*(work ? .22 : .36), W<600?17:21, dark?'#ffe88a':'#4a3a63','center',r.w-14);
       if(work)word(c,work.by,r.w/2,r.w+(r.h-r.w)*.66,W<600?13:16,'#665687','center',r.w-12);
@@ -272,6 +276,11 @@ const Chooser = {
       word(c, captions[b.id], 0, Q.b/2+15, W < 600 || H < 480 ? 17 : 21, '#fff', 'center', Q.pitch-7);
       c.restore();
     });
+    // Invite this specific picture, including scenes with their own games.
+    const b=clamp(s*.17,44,61);
+    const invite=Garden.button(c,id,Math.min(W-b*.57,x+s-b*.21),Math.max(b*.59,y+b*.21),b);
+    invite.off=T-this.t0<.2;
+    this.btns.push(invite);
   },
   still() { const g = T - this.t0 < 1.6 || this.wob > T || this.stale || !this.pic ? '' : Gallery.still(); return g && [g, this.id, this.t0, pressed].join(); },
   down() {}, move() {}, cancel() {},

@@ -12,6 +12,14 @@
 <img src="docs/horyzont.webp" alt="The horizon with a field, a windmill and a setting sun" width="400">
 </p>
 
+## [Friends’ Garden](https://latand.github.io/ozhyvy-malyunok/#garden)
+
+Tap the flower in the gallery or on a picture. Pet your friend, offer an apple, then plant the seed. The flower takes the colour of your last stroke. Tap it to call the friend back. The little book opens a stamp album. Tap the sun to see the garden light up at night.
+
+In the snack game, tap or swipe through treats. Friends join you at 3, 6 and 10 treats. Finish a round to earn an apple that releases a flock of butterflies in the garden.
+
+[Garden mechanics and game references](src/GARDEN.md)
+
 ## What is inside
 
 - **Drawings.** 12 pictures to trace with a finger, from a kitten and a house to a horizon with the sea and one with a field.

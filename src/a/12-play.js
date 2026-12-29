@@ -17,63 +17,269 @@ function fir(c, x, y, s) { c.fillStyle = '#8a5a3a'; c.fillRect(x - s * .05, y - 
 const xBtn = s => { const b = W < 600 ? 48 : 58; return { x: W - b / 2 - 14, y: b / 2 + 14, r: b / 2 + 6, b, tap: () => { Snd.pop(0); go(Gallery); } }; };
 const drawX = (c, b) => roundBtn(c, b.x, b.y, b.b, 'x', pressed === b.x + ',' + b.y);
 /* which kind of play a picture has. mine: straight from the drawing screen */
-function playIt(id) { const p = ownLesson(Box.shown(id)?.o || []) >= 3 ? 'free' : PICS[id].play, s = {river:RiverPlay,volley:VolleyPlay,magic:MagicPlay,museum:MuseumPlay,shark:SharkPlay}[p] || (p === 'house' ? House : p === 'sea' || p === 'field' || p === 'night' ? Horizon : Catch); s.id = id; Snd.pop(8); go(s); }
+function playIt(id, fromDraw=false) { const p = ownLesson(Box.shown(id)?.o || []) >= 3 ? 'free' : PICS[id].play, s = {river:RiverPlay,volley:VolleyPlay,magic:MagicPlay,museum:MuseumPlay,shark:SharkPlay}[p] || (p === 'house' ? House : p === 'sea' || p === 'field' || p === 'night' ? Horizon : Catch); s.id = id; s.fromDraw=fromDraw; Snd.pop(8); go(s); }
 const kindOf = id => { const p = PICS[id].play, m = modeOf(id); return m === 'dark' ? 'night' : p === 'swim' ? 'sea' : p === 'fly' ? 'sky' : id[0] === 'k' ? 'candy' : ['meadow', 'winter'][(id.charCodeAt(2) + id.length) % 2]; };
 const SIDE = new Set(['m_pes', 'm_ryb', 'm_lys', 'm_cher', 'r_kit', 'r_pes', 'r_slon', 'r_yed', 'r_kyt', 'k_dovg']), isSide = id => SIDE.has(id) || !!PICS[id].side;
 
 const Catch = {
+  checkpoints: [3, 6, 10],
   leave() { free(this.bg, this.sp && this.sp.cv, ...(this.pals || []).map(p => p.s.cv)); this.bg = this.sp = null; this.pals = []; },
   enter() {
     const id = this.id; this.src = mineOf(id);
+    this.treat = PICS[id].treat || 'star'; this.ate = this.sq = -1; this.ff = 1; this.aim = null;
     this.free = PICS[id].play !== 'walk'; this.kind = kindOf(id); this.t0 = T; this.lay(true); this.items = []; this.n = 0; this.tot = 0; this.pals = []; this.goal = null; this.touch = null; this.last = T; this.vy = 0; this.z = 0; this.blinkAt = T + 2; this.face = 1; this.vx = 0; this.dance = 0; this.stars = []; this.next = T + 1.1; this.hist = []; this.lk = { x: 0, y: 0 }; this.flakes = [];
   },
   lay(first) {
-    free(this.bg); this.bg = scenery(this.kind); const s = PICS[this.id], hmax = Math.min(H * (this.free ? .4 : .46), 380), wmax = Math.min(W * .62, 420); if (first) this.sp = sprite(this.id, clamp(hmax / 900 * DPR, .3, 1), this.src);
-    this.h = Math.min(hmax, wmax * this.sp.h / this.sp.w); this.w = this.h * this.sp.w / this.sp.h; this.gy = H * .8 + (H * .2) * .45; if (first) { this.x = W / 2; this.y = this.free ? H * .55 : this.gy; } this.x = clamp(this.x, 0, W); if (!this.free) this.y = this.gy; else this.y = clamp(this.y, 0, H);
-    this.ts = W < 600 ? 58 : 76;
+    free(this.bg); this.bg = scenery(this.kind);
+    const hmax = Math.min(H * (this.free ? .4 : .46), 380), wmax = Math.min(W * .62, 420);
+    if (first) this.sp = sprite(this.id, clamp(hmax / 900 * DPR, .3, 1), this.src);
+    this.h = Math.min(hmax, wmax * this.sp.h / this.sp.w); this.w = this.h * this.sp.w / this.sp.h;
+    this.gy = H * .89; this.ts = Math.min(W < 600 ? 58 : 76, H * .2);
+    // Leave the drawing in view after a rotation, still able to reach a treat at either edge.
+    this.edge = Math.min(this.w * .5 + 5, this.w * .34 + this.ts * .95 - 4);
+    this.ceiling = (W < 600 ? 70 : 80) + this.h * .5; this.floor = H - this.h * .5 - 8;
+    this.x = first ? W / 2 : clamp(this.x, this.edge, W - this.edge);
+    this.y = this.free ? clamp(first ? H * .55 : this.y, this.ceiling, this.floor) : this.gy;
   },
-  resize() { this.lay(); this.items = []; },
+  resize() {
+    this.lay(); this.items = []; this.aim = this.goal = this.touch = null;
+    this.hist = []; this.vy = this.z = 0;
+  },
   mid() { return [this.x, this.free ? this.y : this.y - this.z - this.h * .5]; },
   spawn(first) {
-    const it = { id: PICS[this.id].treat || 'star', t: T, r: Math.random() * 6 }, s = this.ts, top = W < 600 ? 90 : 100; if (this.free) { let k = 0; do { it.x = s + Math.random() * (W - s * 2); it.y = top + Math.random() * (H * .86 - top - s * .5); } while (k++ < 20 && Math.hypot(it.x - this.x, it.y - this.y) < this.h * .75); if (first) { it.x = clamp(this.x + (this.x > W / 2 ? -1 : 1) * this.w * .85, s, W - s); it.y = this.y; } it.fix = 1; }
-    else { it.x = s * .8 + Math.random() * (W - s * 1.6); it.y = W < 600 ? 104 : 116; it.v = W < 600 ? 105 : 140; if (first) it.x = this.x; it.fl = this.gy - s * .3 + Math.random() * 10; } this.items.push(it);
+    // Leave the first snack in reach but off the hero. Later snacks get their own room.
+    const s = this.ts, side = s * .67, top = (W < 600 ? 70 : 80) + s * (this.free ? .6 : 1.22);
+    const it = { id: this.treat, t: T, r: Math.random() * 6, fix: this.free };
+    const [mx, my] = this.mid(), clear = this.w * .34 + s * .35;
+    let best = -Infinity;
+    for (let k = 0; k < 18; k++) {
+      const x = first ? clamp(mx + (mx >= W / 2 ? -1 : 1) * (clear + s * .85), side, W - side) : side + Math.random() * (W - side * 2);
+      // Only pictures launched from Draw have a brush tucked below the exit.
+      const safe = top + (this.fromDraw && x > W - 80 - s * .55 ? (W < 600 ? 56 : 66) : 0);
+      const y = this.free ? (first ? Math.max(safe, my - this.h * .45) : safe + Math.random() * (H - side - safe)) : safe;
+      let room = Math.max(Math.abs(x - mx) - clear, this.free ? Math.abs(y - my) - this.h * .5 - s * .35 : -Infinity);
+      for (const q of this.items) room = Math.min(room, Math.hypot(x - q.x, this.free ? y - q.y : 0) - s);
+      if (room > best) { best = room; it.x = x; it.y = y; }
+      if (first || room > 10) break;
+    }
+    if (!this.free) { it.v = Math.min(W < 600 ? 105 : 140, H * .23); it.fl = this.gy - s * .3 + Math.random() * 10; }
+    this.items.push(it);
   },
   draw(c, dt) {
+    if (this.dance && T >= this.dance) { this.n = this.dance = 0; this.last = T; }
     lay1(c, this.bg); const open = clamp((T - this.t0) / .7, 0, 1), sp = this.sp, dancing = T < this.dance;
     if (this.kind === 'winter') { if (this.flakes.length < 40) this.flakes.push({ x: Math.random() * W, y: -10, v: 30 + Math.random() * 40, r: 2 + Math.random() * 3 }); this.flakes.forEach(f => { f.y += f.v * dt; if (f.y > H) { f.y = -10; f.x = Math.random() * W; } disc(c, f.x + Math.sin(T + f.v) * 12, f.y, f.r, 'rgba(255,255,255,.9)'); }); }
     if (this.kind === 'sea') for (let i = 0; i < 9; i++) { const y = H - ((T * (24 + i * 6) + i * 131) % (H + 40)); c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.55)'; disc(c, W * rand(i + 5) + Math.sin(T * 1.4 + i) * 10, y, 4 + rand(i) * 8); c.stroke(); }
     this.stars.forEach((s, i) => thing(c, 'star', s.x, s.y, 20 + 5 * Math.sin(T * 3 + i), 0, .95));
-    // where to go
-    const top = this.free ? 0 : 0, sp0 = W < 600 ? 330 : 560; let tx = this.x, ty = this.y; if (this.touch && !dancing) { tx = this.touch.x; ty = this.free ? this.touch.y - (this.touch.type === 'mouse' ? 0 : 56) : this.gy; } else if (this.goal && !dancing) { tx = this.goal[0]; ty = this.free ? this.goal[1] : this.gy; if (Math.hypot(tx - this.x, this.free ? ty - this.y : 0) < 12 || T > this.goal[2]) this.goal = null; } else if (this.free) ty = this.y + Math.sin(T * 1.7) * 14 * dt * 6;
-    const lim = this.w * .3; tx = clamp(tx, lim, W - lim); if (this.free) ty = clamp(ty, this.h * .42, H - this.h * .4); const dx = tx - this.x, dy = this.free ? ty - this.y : 0, d = Math.hypot(dx, dy); let mv = 0; if (d > (this.touch ? 10 : this.goal ? 6 : .01)) { mv = Math.min(d, Math.min(sp0, d * 7) * dt); this.x += dx / d * mv; this.y += dy / d * mv; } const v = dt ? dx / (d || 1) * mv / dt : 0; this.vx += (v - this.vx) * Math.min(1, dt * 10); if (Math.abs(this.vx) > 40 && isSide(this.id)) this.face = (this.vx > 0) === (this.id !== 'k_dovg') ? 1 : -1; this.ff = (this.ff === undefined ? 1 : this.ff) + (this.face - (this.ff === undefined ? 1 : this.ff)) * Math.min(1, dt * 14);
+    // A stationary tap calls the treat over; a moving finger still steers the character.
+    const sp0 = W < 600 ? 330 : 560; let tx = this.x, ty = this.y;
+    if (dancing) {
+      tx = W / 2; ty = this.free ? H * .67 - this.h / 2 : this.gy;
+    } else if (this.touch && (!this.touch.caught || this.touch.far)) {
+      tx = this.touch.x; ty = this.free ? this.touch.y - (this.touch.type === 'mouse' ? 0 : 56) : this.gy;
+    } else if (this.goal) {
+      tx = this.goal[0]; ty = this.free ? this.goal[1] : this.gy;
+      if (Math.hypot(tx - this.x, this.free ? ty - this.y : 0) < 12 || T > this.goal[2]) this.goal = null;
+    } else if (this.free) ty = this.y + Math.sin(T * 1.7) * 14 * dt * 6;
+    tx = clamp(tx, this.edge, W - this.edge);
+    if (this.free) ty = clamp(ty, this.ceiling, this.floor);
+    const dx = tx - this.x, dy = this.free ? ty - this.y : 0, d = Math.hypot(dx, dy);
+    let mv = 0;
+    if (d > (this.touch ? 10 : this.goal ? 6 : .01)) {
+      mv = Math.min(d, Math.min(sp0, d * 7) * dt);
+      this.x += dx / d * mv; this.y += dy / d * mv;
+    }
+    const v = dt ? dx / (d || 1) * mv / dt : 0;
+    this.vx += (v - this.vx) * Math.min(1, dt * 10);
+    if (Math.abs(this.vx) > 40 && isSide(this.id)) this.face = (this.vx > 0) === (this.id !== 'k_dovg') ? 1 : -1;
+    this.ff += (this.face - this.ff) * Math.min(1, dt * 14);
     if (this.z > 0 || this.vy) { this.vy -= 1900 * dt; this.z += this.vy * dt; if (this.z <= 0) { this.z = 0; this.vy = 0; this.sq = T; } }
     this.hist.unshift([this.x, this.y, this.z, T]); if (this.hist.length > 240) this.hist.pop();
-    // treats
-    const [mx, my] = this.mid(), near = this.items.reduce((b, i) => !b || Math.hypot(i.x - mx, i.y - my) < Math.hypot(b.x - mx, b.y - my) ? i : b, null);
-    if (T > this.next && this.items.length < (this.free ? 3 : 3) && !dancing) { this.spawn(!this.tot && !this.items.length); this.next = T + (this.tot ? .75 : 1.3); }
-    this.items = this.items.filter(i => { if (!i.fix) { i.y = Math.min(i.fl, i.y + i.v * dt); } const cx = Math.abs(i.x - mx) < this.w * .34 + this.ts * .35, cy = Math.abs(i.y - my) < this.h * .5 + this.ts * .35; if (cx && cy && T - i.t > .25 && open >= 1) { this.eat(i); return false; } const land = !i.fix && i.y >= i.fl, k = back((T - i.t) * 3); if (!i.fix && !land) { c.save(); c.translate(i.x, i.y); c.scale(Math.max(.01, k), Math.max(.01, k)); c.rotate(Math.sin(T * 2 + i.r) * .12); c.strokeStyle = 'rgba(90,60,120,.6)'; c.lineWidth = 2; c.beginPath(); const q = this.ts * .5; c.moveTo(-q, -q * 1.35); c.lineTo(0, -q * .3); c.lineTo(q, -q * 1.35); c.stroke(); c.beginPath(); c.arc(0, -q * 1.3, q * 1.05, Math.PI, 0); c.closePath(); c.fillStyle = ['#ff7f9f', '#6fc3ff', '#ffd24a', '#b98aff'][Math.floor(i.r * 3) % 4]; c.fill(); c.restore(); } if (i.fix && this.kind === 'night') { const g = c.createRadialGradient(i.x, i.y, this.ts * .2, i.x, i.y, this.ts * .85); g.addColorStop(0, 'rgba(255,230,120,.38)'); g.addColorStop(1, 'rgba(255,230,120,0)'); disc(c, i.x, i.y, this.ts * .85, g); } thing(c, i.id, i.x, i.y + (i.fix ? Math.sin(T * 2.4 + i.r) * 6 : land ? 0 : 6), this.ts * (k > 0 ? k : .01), land || i.fix ? Math.sin(T * 3 + i.r) * .1 : Math.sin(T * 2 + i.r) * .12); return true; });
-    // friends behind
-    this.pals.forEach((p, i) => { const at = this.hist.find(h => T - h[3] > .38 * (i + 1)) || this.hist[this.hist.length - 1], hh = this.h * .52, side = (i % 2 ? 1 : -1) * (this.w * .5 + hh * .35 + Math.floor(i / 2) * hh * .5); p.x += (clamp(at[0] + side, hh * .3, W - hh * .3) - p.x) * Math.min(1, dt * 6); const ty = this.free ? clamp(at[1] + hh * .35 + i * 12, hh * .6, H - 6) : this.gy + 8 - (i % 2) * 14; p.y += (ty - p.y) * Math.min(1, dt * 6); const w = dancing ? 9 : 5; putSprite(c, p.s, p.x, p.y - Math.abs(Math.sin(T * w + i)) * (dancing ? 34 : 7) - at[2] * .7, hh, { rot: Math.sin(T * w + i) * .06, blink: (T + i * .7) % 3.1 < .13 ? 1 : 0, lx: clamp((mx - p.x) / 120, -1, 1) }); });
+    // A swipe or tap draws the treat to the moving character. Walking into it works too.
+    const [mx, my] = this.mid();
+    if (!dancing && T > this.next && this.items.length < 3) {
+      this.spawn(!this.tot && !this.items.length);
+      this.next = T + (this.tot ? .8 : 2.4);
+    }
+    for (const i of this.items) {
+      if (i.pull) {
+        const u = clamp((T - i.pull.t) / .32, 0, 1);
+        i.x = i.pull.x + (mx - i.pull.x) * u;
+        i.y = i.pull.y + (my - i.pull.y) * u - Math.sin(Math.PI * u) * this.ts * .55;
+        if (u < 1) continue;
+      } else {
+        if (!i.fix) i.y = Math.min(i.fl, i.y + i.v * dt);
+        if (Math.abs(i.x - mx) >= this.w * .34 + this.ts * .35 ||
+            Math.abs(i.y - my) >= this.h * .5 + this.ts * .35 || T - i.t < .25 || open < 1) continue;
+      }
+      this.eat(i);
+      i.gone = true;
+      if (this.dance) break;
+    }
+    this.items = this.dance ? [] : this.items.filter(i => !i.gone);
+    if (!this.items.includes(this.aim) || this.aim.pull) {
+      this.aim = this.items.find(i => !i.pull) || null;
+    }
+    const near = this.aim || this.items[0];
+    // Keep successive friends visible even on a narrow phone. At ten, line them up to dance.
+    const gather = dancing ? ease(Math.min(T - this.ate, this.dance - T) * 2.5) : 0;
+    this.pals.forEach((p, i) => {
+      const at = this.hist.find(h => T - h[3] > .38 * (i + 1)) || this.hist[this.hist.length - 1];
+      const hh = Math.min(this.h * .52, W * .22 * p.s.h / p.s.w), half = hh * p.s.w / p.s.h / 2;
+      const sign = i === 1 ? 1 : -1, side = this.w * .5 + half + 3;
+      const stack = i === 2 && at[0] < side + half * 3;
+      const x = clamp(at[0] + sign * (side + (i === 2 && !stack ? half * 2 : 0)), half + 3, W - half - 3);
+      const y = this.free ? at[1] + hh * .6 + i * 12 : this.gy + 8 - (i % 2) * 14;
+      const px = x + (W * [.2, .8, .5][i] - x) * gather;
+      const py = clamp(y - (stack ? hh : 0), hh + 24, H - 6) * (1 - gather) + H * .95 * gather;
+      p.x += (px - p.x) * Math.min(1, dt * 6); p.y += (py - p.y) * Math.min(1, dt * 6);
+      const phase = T * (dancing ? 9 : 5) + i, jump = Math.abs(Math.sin(phase)) * (dancing ? Math.min(34, H * .06) : 7);
+      putSprite(c, p.s, p.x, p.y - jump - at[2] * .7 * (1 - gather), hh, {
+        rot: Math.sin(phase) * .06, blink: (T + i * .7) % 3.1 < .13 ? 1 : 0, lx: clamp((mx - p.x) / 120, -1, 1)
+      });
+    });
     // the star of the show
     if (near) { const q = Math.hypot(near.x - mx, near.y - my) || 1; this.lk.x += ((near.x - mx) / q - this.lk.x) * Math.min(1, dt * 7); this.lk.y += ((near.y - my) / q - this.lk.y) * Math.min(1, dt * 7); }
-    if (T > this.blinkAt + .14) this.blinkAt = T + 1.4 + Math.random() * 3; const sp1 = Math.min(1, Math.abs(this.vx) / 200), st = T * 11, bob = dancing ? Math.abs(Math.sin(T * 8)) * 46 : this.free ? Math.sin(T * 2.2) * 7 : Math.abs(Math.sin(st)) * 14 * sp1, land = this.sq && T - this.sq < .22 ? Math.sin((T - this.sq) / .22 * Math.PI) * .12 : 0, eat = this.ate && T - this.ate < .3 ? Math.sin((T - this.ate) / .3 * Math.PI) * .1 : 0, idle = Math.sin(T * 2.6) * .015, k = ease(open), foot = this.free ? this.y + this.h / 2 : this.y;
+    if (T > this.blinkAt + .14) this.blinkAt = T + 1.4 + Math.random() * 3; const sp1 = Math.min(1, Math.abs(this.vx) / 200), st = T * 11, bob = dancing ? Math.abs(Math.sin(T * 8)) * Math.min(46, H * .085) : this.free ? Math.sin(T * 2.2) * 7 : Math.abs(Math.sin(st)) * 14 * sp1, land = this.sq && T - this.sq < .22 ? Math.sin((T - this.sq) / .22 * Math.PI) * .12 : 0, eat = this.ate && T - this.ate < .3 ? Math.sin((T - this.ate) / .3 * Math.PI) * .1 : 0, idle = Math.sin(T * 2.6) * .015, k = ease(open), foot = this.free ? this.y + this.h / 2 : this.y - gather * Math.max(0, this.y - Math.max(H * .68, 70 + this.h + H * .085));
     if (!this.free) { c.fillStyle = 'rgba(20,20,60,.2)'; c.beginPath(); c.ellipse(this.x, this.y + 3, this.w * .36 * (1 - this.z / 500), 9, 0, 0, 7); c.fill(); }
     putSprite(c, sp, this.x, foot - this.z - bob - (1 - k) * 40, this.h * (.6 + .4 * back(open)), { rot: dancing ? Math.sin(T * 8) * .13 : clamp(this.vx / 2400, -.16, .16) * (this.free ? 1.6 : 1) + Math.sin(st) * .05 * sp1, flip: Math.abs(this.ff) < .15 ? .15 * (this.ff < 0 ? -1 : 1) : this.ff, sx: 1 + land + eat - idle + (this.z > 0 ? -.05 : 0), sy: 1 - land + eat * .6 + idle + (this.z > 0 ? .07 : 0), blink: T > this.blinkAt || dancing && T % .8 < .2 ? 1 : 0, lx: this.lk.x, ly: this.lk.y });
-    // ten places at the top
-    const n = 10, g = clamp((W - 100) / 10.6, 24, 44), t = W < 600 ? 38 : 43; rbox(c, 12, t - g * .62, g * n + 14, g * 1.24, g * .62); const nite = this.kind === 'night'; c.fillStyle = nite ? 'rgba(120,100,220,.4)' : 'rgba(255,255,255,.78)'; c.fill(); for (let i = 0; i < n; i++) { const x = 19 + g * (i + .5); if (i < this.n) { const a = i === this.n - 1 ? back((T - this.ate) * 4) : 1; thing(c, PICS[this.id].treat || 'star', x, t, g * .92 * Math.max(.05, a)); } else disc(c, x, t, g * .2, nite ? 'rgba(255,255,255,.4)' : 'rgba(110,80,160,.28)'); }
-    this.btns = [xBtn()]; drawX(c, this.btns[0]);
-    if (!this.touch && T - this.last > 3 && this.tot < 3 && T - this.t0 > 3) { const q = ((T - this.last - 3) % 2.2) / 1.6; if (q < 1.15) thing(c, 'hand', W * (.3 + .4 * ease(q)), this.free ? H * (.72 - .3 * ease(q)) : H * .9, W < 600 ? 60 : 80, 0, clamp((1.15 - q) * 6, 0, 1)); }
-    if (dancing && Math.random() < dt * 5) Fx.rain(W, 6); Fx.draw(c, dt);
+    this.items.forEach(i => this.showTreat(c, i));
+    if (this.aim && !this.touch && !this.items.some(i => i.pull)) this.hint(c, this.aim, mx, my);
+    if (dancing && Math.random() < dt * 5) Fx.rain(W, 6);
+    Fx.draw(c, dt);
+    this.hud(c);
+  },
+  showTreat(c, i) {
+    const s = this.ts, land = !i.fix && i.y >= i.fl, falling = !i.fix && !land && !i.pull;
+    const k = Math.max(.01, back((T - i.t) * 3)), tilt = Math.sin(T * (falling ? 2 : 3) + i.r) * .11;
+    if (falling) {
+      c.save(); c.translate(i.x, i.y); c.scale(k, k); c.rotate(tilt);
+      c.strokeStyle = 'rgba(90,60,120,.6)'; c.lineWidth = 2;
+      const q = s * .5;
+      c.beginPath(); c.moveTo(-q, -q * 1.35); c.lineTo(0, -q * .3); c.lineTo(q, -q * 1.35); c.stroke();
+      c.beginPath(); c.arc(0, -q * 1.3, q * 1.05, Math.PI, 0); c.closePath();
+      c.fillStyle = ['#ff7f9f', '#6fc3ff', '#ffd24a', '#b98aff'][Math.floor(i.r * 3) % 4]; c.fill(); c.restore();
+    }
+    if (this.kind === 'night') {
+      const g = c.createRadialGradient(i.x, i.y, s * .2, i.x, i.y, s * .85);
+      g.addColorStop(0, 'rgba(255,230,120,.38)'); g.addColorStop(1, 'rgba(255,230,120,0)');
+      disc(c, i.x, i.y, s * .85, g);
+    }
+    const wave = i.pull ? 0 : i.fix ? Math.sin(T * 2.4 + i.r) * 6 : falling ? 6 : 0;
+    thing(c, i.id, i.x, i.y + wave, s * k, tilt);
+  },
+  hint(c, i, x, y) {
+    // The fingertip tracks the actual floating snack while it falls or bobs.
+    const rest = T - this.last - (this.tot ? 4 : 2.2);
+    if (rest < 0 || T - i.t < .25) return;
+    const phase = rest % 3.4;
+    if (phase > 2) return;
+    const s = this.ts, u = ease(phase / 1.35), dx = i.x - x, dy = i.y - y;
+    const distance = Math.hypot(dx, dy), dots = Math.min(32, Math.floor((distance - s) / 15));
+    c.save(); c.globalAlpha = Math.min(1, phase * 5, (2 - phase) * 4);
+    for (let j = 1; j < dots; j++) {
+      const t = j / dots;
+      if (t > u || distance * (1 - t) < s * .65) break;
+      if (distance * t < Math.min(this.w, this.h) * .32) continue;
+      disc(c, x + t * dx, y + t * dy, 4, '#7558c580');
+      disc(c, x + t * dx, y + t * dy, 2.7, '#fff');
+    }
+    const pulse = Math.sin(phase * 9);
+    c.lineWidth = 3; c.strokeStyle = '#fff';
+    disc(c, i.x, i.y, s * (.55 + pulse * .05)); c.stroke();
+    const cx = x + dx * u, cy = y + dy * u, below = cy > H - s * .9;
+    thing(c, 'hand', cx + (below ? -.07 : .07) * s, cy + (below ? -1 : 1) * s * (.5 + .07 * pulse), s, below ? Math.PI : 0);
+    c.restore();
+  },
+  hud(c) {
+    const exit = xBtn(), size = W < 600 ? 48 : 54, gx = exit.x - exit.r - size / 2 - 8, y = exit.y;
+    // Give the active group a gold border, then turn it mint as its friend arrives.
+    const step = Math.min(43, (gx - size / 2 - 55) / 10), h = clamp(step * 1.28, 31, 52);
+    let left = 9, from = 0;
+    for (const end of this.checkpoints) {
+      const w = (end - from) * step + 8, done = this.n >= end, active = !done && this.n >= from;
+      rbox(c, left, y - h / 2 + 2.5, w, h, h / 2); c.fillStyle = '#392b6844'; c.fill();
+      rbox(c, left, y - h / 2, w, h, h / 2); c.fillStyle = done ? '#c6ffe2' : active ? '#fff9dc' : '#ffffffdb'; c.fill();
+      c.lineWidth = 2.3; c.strokeStyle = done ? '#32b189' : active ? '#ffb72d' : '#ffffff'; c.stroke();
+      for (let j = from; j < end; j++) {
+        const x = left + 4 + step * (j - from + .5);
+        const k = j === this.n - 1 ? Math.max(.08, back((T - this.ate) * 4)) : 1;
+        thing(c, this.treat, x, y, step * k, 0, j < this.n ? 1 : active ? .36 : .21);
+      }
+      left += w + 6; from = end;
+    }
+    this.btns = [exit]; drawX(c, exit);
+    this.btns.push(Garden.button(c, this.id, gx, y, size));
+    if (this.fromDraw) {
+      const b=exit.b*.86, x=exit.x, by=exit.y+exit.b+8;
+      roundBtn(c,x,by,b,'brush',pressed===x+','+by,'#ff9ac8');
+      this.btns.push({id:'backToPaint',x,y:by,r:b*.56,tap:()=>{ Snd.pop(2); Draw.open(this.id); }});
+    }
+    if (this.dance) {
+      const k = clamp((T - this.ate - .32) / 1.05, 0, 1), u = k * k * (3 - 2 * k);
+      if (k > 0 && k < 1) {
+        const x = W * .5 * (1 - u) + gx * u, py = H * .42 * (1 - u) + y * u;
+        thing(c, 'apple', x, py, size * Math.max(.01, back(k * 5)) * (1.5 - u), k * .75, Math.min(1, (1 - k) * 7));
+      }
+    }
   },
   eat(i) {
-    this.n++; this.tot++; this.ate = T; Snd.yum(this.n); Fx.burst(i.x, i.y, 10, ['#fff', '#ffe15c', '#ff9ac6'], 170); if (this.kind === 'night') this.stars.push({ x: rand(this.tot * 3) * W, y: 80 + rand(this.tot * 5) * H * .35 }); if (this.stars.length > 40) this.stars.shift();
-    if (this.n >= 10) { this.dance = T + 2.7; this.full = true; Snd.win(); setTimeout(() => Snd.laugh(voice(this.id)), 700); Fx.rain(W); const d = this.dance; setTimeout(() => { if (scr === this && this.dance === d) this.n = 0; }, 2600); this.items = []; this.next = T + 3; this.friend(); }
+    if (this.dance) return;
+    this.n++; this.tot++; this.last = this.ate = T; Snd.yum(this.n);
+    Fx.burst(i.x, i.y, 10, ['#fff', '#ffe15c', '#ff9ac6'], 170);
+    if (this.kind === 'night') this.stars.push({ x: rand(this.tot * 3) * W, y: 80 + rand(this.tot * 5) * H * .35 });
+    if (this.stars.length > 40) this.stars.shift();
+    if (this.checkpoints.includes(this.n)) this.friend();
+    if (this.n === 10) {
+      this.dance = T + 2.7; this.next = T + 3; this.touch = this.goal = null;
+      Garden.reward(this.id); Snd.win(); Fx.rain(W);
+      const end = this.dance;
+      setTimeout(() => { if (scr === this && this.dance === end) Snd.laugh(voice(this.id)); }, 700);
+    }
   },
-  friend() { if (this.pals.length >= 3) return; const used = [this.id, ...this.pals.map(p => p.id)], mine = herOnes(this.id).filter(i => !used.includes(i)).slice(0, 6).filter(i => Views.handy(i)), ready = ['vuhastyk', 'm_kit', 'k_puh', 'r_ved', 'm_met', 'k_hmar'].filter(i => !used.includes(i)), id = mine[0] || ready[0]; this.pals.push({ id, x: this.pals.length % 2 ? W + 60 : -60, y: this.gy, s: sprite(id, clamp(this.h * .52 / 900 * DPR, .2, .7), mine[0] ? Box.shown(id) : null) }); },
-  down(p) { this.touch = p; this.goal = null; this.last = T; }, move(p) { this.last = T; },
-  up(p) { if (this.touch === p) this.touch = null; this.last = T;
-    // A small finger often slides from the parachute to its treat.
-    const swipe = !this.free && this.items.some(i=>Math.abs(p.x-i.x)<this.ts*.65 && Math.abs(p.y-i.y)<this.ts*.75 && Math.abs(p.x0-i.x)<this.ts && Math.abs(p.y0-i.y)<this.ts*2.3);
-    if ((T - p.t < .35 && !p.far) || (swipe && T-p.t < .75)) { const [mx, my] = this.mid(), on = Math.abs(p.x - mx) < this.w * .5 && Math.abs(p.y - my) < this.h * .55; if (!on) this.goal = [p.x, p.y, T + 4]; if (!this.free && !this.z && (on || p.y < my)) { this.vy = 640 + Math.min(220, H * .2); this.z = .1; Snd.hop(voice(this.id)); } else if (this.free && on) { this.ate = T; Snd.hop(voice(this.id)); } } },
+  friend() {
+    if (this.pals.length >= 3) return;
+    const used = [this.id, ...this.pals.map(p => p.id)];
+    const mine = herOnes(this.id).filter(i => !used.includes(i)).slice(0, 6).filter(i => Views.handy(i));
+    const ready = ['vuhastyk', 'm_kit', 'k_puh', 'r_ved', 'm_met', 'k_hmar'].filter(i => !used.includes(i));
+    const id = mine[0] || ready[0], s = sprite(id, clamp(this.h * .52 / 900 * DPR, .2, .7), mine[0] ? Box.shown(id) : null);
+    this.pals.push({ id, x: this.pals.length % 2 ? W + 60 : -60, y: this.gy, s });
+  },
+  reach(p) {
+    if (this.dance) return;
+    // A small finger may land on the parachute or swipe through a treat between two frames.
+    const dx = p.x - p.prevX, dy = p.y - p.prevY;
+    for (const i of this.items) {
+      if (i.pull) continue;
+      const u = clamp(((i.x - p.prevX) * dx + (i.y - p.prevY) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+      const x = p.prevX + dx * u - i.x, y = p.prevY + dy * u - i.y;
+      if (Math.hypot(x, y) < this.ts * .66 ||
+          (!i.fix && i.y < i.fl && Math.abs(x) < this.ts * .6 && y > -this.ts * 1.28 && y < 0)) {
+        i.pull = { x: i.x, y: i.y, t: T }; p.caught = true;
+        if (!this.free && !this.z) this.jump();
+      }
+    }
+    p.prevX = p.x; p.prevY = p.y;
+  },
+  jump() {
+    const room = this.gy - this.h - 62;
+    this.vy = Math.min(640 + Math.min(220, H * .2), Math.sqrt(3800 * Math.max(18, room)));
+    this.z = .1; Snd.hop(voice(this.id));
+  },
+  down(p) {
+    if (this.dance) return;
+    this.touch = p; this.goal = null; this.last = T;
+    p.prevX = p.x; p.prevY = p.y; this.reach(p);
+  },
+  move(p) { if (this.touch === p) { this.last = T; this.reach(p); } },
+  up(p) {
+    if (this.touch !== p) return;
+    this.touch = null; this.last = T; this.reach(p);
+    if (this.dance || p.caught || p.far || T - p.t >= .35) return;
+    const [mx, my] = this.mid(), on = Math.abs(p.x - mx) < this.w * .5 && Math.abs(p.y - my) < this.h * .55;
+    if (!on) this.goal = [p.x, p.y, T + 4];
+    if (!this.free && !this.z && (on || p.y < my)) this.jump();
+    else if (this.free && on) { this.ate = T; Snd.hop(voice(this.id)); }
+  },
   cancel(p) { if (this.touch === p) this.touch = null; },
 };

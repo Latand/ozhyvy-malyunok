@@ -1,4 +1,4 @@
-// Exercise the three real chooser buttons for every picture, including
+// Exercise the four real chooser buttons for every picture, including
 // scenery and the original fourteen colouring-only records.
 import assert from 'node:assert/strict';
 import {setImmediate} from 'node:timers/promises';
@@ -10,7 +10,7 @@ assert.deepEqual([...ids].sort(),Object.keys(PICS).sort());
 assert.equal(SECT.find(s=>s.name==='люди').ids.length,8);
 function choose(id,button) {
   C.open(id); C.t0=G.T-1;g.step(16);
-  assert.deepEqual(C.btns.map(b=>b.id),['joy','pen','brush'],id);
+  assert.deepEqual(C.btns.map(b=>b.id),['joy','pen','brush','garden'],id);
   const {x,y}=C.btns.find(b=>b.id===button);
   assert.ok(x>0 && x<G.W && y>0 && y<G.H);
   g.down(x,y);g.up(x,y);
@@ -33,8 +33,13 @@ for(const [i,section] of SECT.entries()) {
     assert.ok([G.Catch,G.House,G.Horizon,G.RiverPlay,G.MagicPlay,G.VolleyPlay,G.MuseumPlay,G.SharkPlay].includes(G.scr) && G.scr.id===id,id);
     g.step(16);
     assert.deepEqual(g.err,[]);
+    G.go(A,true);
+    choose(id,'garden');
+    assert.ok(G.scr===G.Garden && G.Garden.id===id,id);
+    g.step(32);
+    assert.deepEqual(g.err,[]);
     G.go(A,true);total++;
     if(total%3===0){await setImmediate();global.gc?.();}
   }
 }
-console.log(total,'pictures in',SECT.length,'sections passed pen, brush, fill and play.');
+console.log(total,'pictures in',SECT.length,'sections passed pen, brush, fill, play and garden.');
